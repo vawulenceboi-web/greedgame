@@ -294,16 +294,15 @@ export class World {
     const ring: [number, number][] = []
     for (let x = -120; x <= 120; x += 16) { ring.push([x, -125]); ring.push([x, 120]) }
     for (let z = -110; z <= 110; z += 16) { ring.push([-90, z]); ring.push([90, z]) }
-    for (const [x, z] of ring) {
+    const skyMat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.55, color: 0x6a6f78, roughness: 1 })
+    const towers = new THREE.InstancedMesh(geo, skyMat, ring.length)
+    const tm = new THREE.Matrix4()
+    ring.forEach(([x, z], i) => {
       const h = 18 + r() * 55
-      const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.55, color: 0x6a6f78, roughness: 1 })
-      m.map = tex.clone(); m.map.repeat.set(1, h / 30); m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true
-      m.emissiveMap = m.map
-      const b = new THREE.Mesh(geo, m)
-      b.scale.set(12 + r() * 6, h, 12 + r() * 6)
-      b.position.set(x + (r() - 0.5) * 6, h / 2, z + (r() - 0.5) * 6)
-      this.scene.add(b)
-    }
+      tm.compose(new THREE.Vector3(x + (r() - 0.5) * 6, h / 2, z + (r() - 0.5) * 6), new THREE.Quaternion(), new THREE.Vector3(12 + r() * 6, h, 12 + r() * 6))
+      towers.setMatrixAt(i, tm)
+    })
+    this.scene.add(towers)
     // Inner fill blocks behind building rows (keep the play space closed)
     const fill = (minX: number, maxX: number, minZ: number, maxZ: number) => {
       const h = 14 + r() * 20
@@ -431,7 +430,7 @@ export class World {
   private fire(x: number, z: number, y = 0.9, size = 1, light = true) {
     const flames: THREE.Sprite[] = []
     const mat = new THREE.SpriteMaterial({ map: this.flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: true })
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const s = new THREE.Sprite(mat.clone())
       s.position.set(x + (Math.random() - 0.5) * 0.5 * size, y + 0.3 * size, z + (Math.random() - 0.5) * 0.5 * size)
       s.scale.set(1.1 * size, 2 * size, 1)
@@ -442,7 +441,7 @@ export class World {
       flames.push(s)
     }
     const smokeMat = new THREE.SpriteMaterial({ map: this.smokeTex, depthWrite: false, transparent: true, opacity: 0.6 })
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const s = new THREE.Sprite(smokeMat.clone())
       s.userData.smoke = true; s.userData.phase = Math.random(); s.userData.size = size
       s.userData.x = x; s.userData.z = z; s.userData.y0 = y + 1.5 * size
@@ -467,7 +466,7 @@ export class World {
     ])
     const car = (src: THREE.Object3D, x: number, z: number, rot: number, len = 4.6, burnt = false) => {
       const o = src.clone(true)
-      this.shade(o, { burnt, darken: burnt ? 0.6 : 0.85 })
+      this.shade(o, { burnt, darken: burnt ? 0.6 : 0.85, cast: false })
       this.place(o, len, 'max', x, z, rot)
       // three circles along its length
       const fx = Math.sin(rot), fz = Math.cos(rot)
@@ -515,7 +514,7 @@ export class World {
     prop(barrier, 2.2, -38, 4, Math.PI / 2, 0.7)
     // burning barrels
     const barrels: [number, number][] = [[9.5, 30], [-9.6, 8], [9.2, -12], [-9.5, -38], [7, -72], [-7, -72], [-44, -4]]
-    for (const [x, z] of barrels) { prop(barrel, 0.95, x, z, 0, 0.4, 'y'); this.fire(x, z, 0.95, 0.55, Math.abs(z) > 10 || x < -20) }
+    for (const [x, z] of barrels) { prop(barrel, 0.95, x, z, 0, 0.4, 'y'); this.fire(x, z, 0.95, 0.55, (x === -44) || (x === 7 && z === -72) || z === 30) }
     const crates: [number, number, number][] = [[10, 58, 0.3], [-10, 34, 0.1], [11, 2, 0.7], [-11, -28, 0.4], [10, -50, 0.1], [-12, -66, 0.5], [12, -70, 0.2], [-40, 9, 0.3]]
     for (const [x, z, r] of crates) prop(crate, 1.1, x, z, r, 0.6, 'y')
     const trashes: [number, number][] = [[12, 46], [-12, 20], [-12, -54], [12, -24]]

@@ -33,7 +33,7 @@ export class FX {
       const c = g.createRadialGradient(0, 0, 0, 0, 0, 14); c.addColorStop(0, 'rgba(255,255,240,1)'); c.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = c; g.fillRect(-16, -16, 32, 32)
     })
     this.billTex = tex((g) => { g.fillStyle = '#6f8c62'; g.fillRect(0, 0, 64, 30); g.strokeStyle = '#2f4429'; g.lineWidth = 2; g.strokeRect(2, 2, 60, 26); g.fillStyle = '#23331f'; g.font = 'bold 12px Georgia'; g.fillText('100', 6, 14); g.beginPath(); g.arc(32, 15, 8, 0, 7); g.fill() }, 64, 30)
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const l = new THREE.PointLight(0xffb860, 0, 9, 2)
       scene.add(l); this.flashLights.push(l)
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))

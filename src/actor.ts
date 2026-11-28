@@ -79,6 +79,7 @@ export class Actor {
   alive = true
   radius = 0.34
   vel = new THREE.Vector3()
+  speedNow = 0
   yaw = 0
   gun?: THREE.Object3D
   gunKind?: GunKind
@@ -212,6 +213,14 @@ export class Actor {
     this.gunKind = kind
     this.gunLen = length
     this.root.add(this.gun)
+  }
+
+  private shadowOn = true
+  /** Shadows only for people near the camera. */
+  setShadow(on: boolean) {
+    if (on === this.shadowOn) return
+    this.shadowOn = on
+    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = on })
   }
 
   get position() { return this.root.position }

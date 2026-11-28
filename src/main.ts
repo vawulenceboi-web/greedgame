@@ -1,4 +1,66 @@
-import { debugView } from './debug'
+import { og } from '@opengamehq/sdk'
+import { Game } from './game'
+import { UI } from './ui'
+import { onProgress } from './assets'
 
 const q = new URLSearchParams(location.search)
-if (q.has('debug')) debugView(q.get('debug') || 'chars')
+
+async function boot() {
+  // The platform first: never wait on it, but let it start while we load.
+  const started = og.init()
+  const app = document.getElementById('app')!
+  const game = new Game(app)
+  const ui = new UI(game)
+  game.ui = ui
+  ;(window as any).__game = game
+  let msg = 'Loading'
+  onProgress((p) => ui.loading(msg, p))
+  ui.loading(msg, 0)
+  await game.load((m) => { msg = m; ui.loading(m, 0.95) })
+
+  // Host controls: pause and mute
+  og.onPause((paused) => { game.setPaused(paused) })
+  og.audio.onHostMute((muted) => game.audio.setHostMuted(muted))
+
+  // Leaderboard (the take): every call answers ok/error, never blocks play.
+  ui.onSubmitScore = async (take, ending) => {
+    const r = await og.leaderboard('take').submit(take, { label: ending })
+    if (!r.ok) return
+    const me = await og.leaderboard('take').me()
+    if (me.ok && me.value) return { rank: `Leaderboard: your best ${'$' + Math.round((me.value as any).score).toLocaleString('en-US')}` }
+  }
+  ui.onTopScores = async () => {
+    const r = await og.leaderboard('take').top({ limit: 5 })
+    if (!r.ok) return null
+    return (r.value.entries as any[]).map((e) => ({ name: e.name ?? 'Guest', score: e.score, me: !!e.isMe }))
+  }
+
+  // Audio starts on the first click (browsers), only once the host lets it.
+  const unlock = async () => {
+    await game.audio.init()
+    game.audio.resume()
+    removeEventListener('pointerdown', unlock)
+  }
+  addEventListener('pointerdown', unlock)
+  started.then(() => { if (!og.env.embedded) game.audio.setHostMuted(false) })
+
+  // Escape: pause during play
+  document.addEventListener('pointerlockchange', () => {
+    const playing = ['street', 'hack', 'loot', 'escape', 'showdown'].includes(game.phase)
+    if (!document.pointerLockElement && playing && game.input.enabled) {
+      game.setPaused(true)
+      ui.pause(true, () => { ui.pause(false); game.setPaused(false); game.input.lock() })
+    }
+  })
+
+  game.firstFrame = () => {
+    ui.doneLoading()
+    started.then(() => og.ready())
+  }
+  game.start()
+  ui.title()
+  if (q.has('skip')) { ui.select() }
+}
+
+if (q.has('debug')) import('./debug').then((m) => m.debugView(q.get('debug') || 'chars'))
+else boot()

@@ -9,6 +9,8 @@ export class Input {
   locked = false
   enabled = false
   sensitivity = 0.0022
+  /** Without pointer lock (a frame that refuses it), mouse motion still turns the camera. */
+  freeLook = true
 
   constructor(private el: HTMLElement) {
     const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyF', 'KeyQ'])
@@ -32,7 +34,7 @@ export class Input {
     el.addEventListener('contextmenu', (e) => e.preventDefault())
     addEventListener('mousemove', (e) => {
       if (!this.enabled) return
-      if (this.locked) { this.mouseDX += e.movementX; this.mouseDY += e.movementY }
+      if (this.locked || this.freeLook) { this.mouseDX += e.movementX; this.mouseDY += e.movementY }
     })
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el })
     el.addEventListener('wheel', (e) => { if (this.enabled) e.preventDefault() }, { passive: false })
