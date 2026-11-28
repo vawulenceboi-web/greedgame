@@ -1,4 +1,4 @@
-# Credits — GREED: The Last Fortune
+# Credits — The Will of Martins (TWM)
 
 All game code, the level and the gameplay were written for OpenGame Jam #1 (from 28 Nov 2026).
 Third-party assets are used under the licences below. Some files were simplified, re-encoded or
@@ -80,7 +80,8 @@ Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under Creat
 | z_roar1–3, z_death3–4 | [6 Zombie Sounds](https://opengameart.org/content/6-zombie-sounds) | chibibagu | CC BY 3.0 |
 
 ## Gunshots and explosion — `public/assets/sfx/rec/gun_*.mp3`, `explosion.mp3`
-Recorded shots and blast reused from the creator's own earlier project (3dgame), with the creator's permission.
+Gunshots: the creator's own audio, taken from rapid-fire footage they generated with Google Flow and cloned into the two shots.
+Explosion: from the creator's own earlier project (3dgame).
 
 ## Other sound effects — `public/assets/sfx/el/`
 Foley (reload, pump, empty click, impacts, coins, cash counter, stamp, vault door, bag zip, van, fire,

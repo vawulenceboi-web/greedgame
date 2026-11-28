@@ -1,4 +1,4 @@
-# GREED: The Last Fortune
+# The Will of Martins (TWM)
 
 **A first-person zombie heist told as a comic book.** Made for OpenGame Jam #1.
 
@@ -279,10 +279,14 @@ touch movement, look, fire and pause.
   number of lights never changes during play, so nothing compiles mid-fight (that is what makes phones freeze).
 - Particles and tracers are pooled; a lost WebGL context saves and reloads at the last checkpoint.
 
+## Made with
+Claude and Codex (code), ChatGPT (planning), ElevenLabs (sound effects), Google Flow (gunshot audio),
+Blender (model prep), three.js and Vite.
+
 ## Credits and licences
 
 All code, the level and the gameplay were made for OpenGame Jam #1. Third-party models, textures and
 effects are used under CC BY 4.0, CC0, MIT and the Sketchfab Free Standard licence. Music by Kevin MacLeod
-(incompetech.com, CC BY 4.0); zombie recordings from OpenGameArt (CC0 / CC BY 3.0); gunshots from the creator's
-own earlier project; foley generated with ElevenLabs. Full list with links: **[CREDITS.md](CREDITS.md)**, and in
+(incompetech.com, CC BY 4.0); zombie recordings from OpenGameArt (CC0 / CC BY 3.0); the gunshots are the creator's
+own, cloned from rapid-fire footage they generated with Google Flow; foley generated with ElevenLabs. Full list with links: **[CREDITS.md](CREDITS.md)**, and in
 game under **CREDITS**.

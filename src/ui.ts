@@ -44,7 +44,7 @@ export class UI {
     if (this.loaded) return // later downloads (voice, music) must never cover the game
     let el = $('#loading')
     if (!el) {
-      this.root.insertAdjacentHTML('beforeend', `<div id="loading"><div class="ld-title">GREED<span>THE LAST FORTUNE</span></div><div class="ld-bar"><i></i></div><div class="ld-msg"></div></div>`)
+      this.root.insertAdjacentHTML('beforeend', `<div id="loading"><div class="ld-title">THE WILL<br/>OF MARTINS<span>TWM</span></div><div class="ld-bar"><i></i></div><div class="ld-msg"></div></div>`)
       el = $('#loading')
     }
     $('.ld-msg', el).textContent = msg
@@ -58,7 +58,7 @@ export class UI {
     const s = this.screen(`
       <div class="title-wrap">
         <div class="cover-tag">ISSUE #1 · BLACKWATER CITY</div>
-        <h1 class="logo">GREED<small>THE LAST FORTUNE</small></h1>
+        <h1 class="logo">THE WILL<br/>OF MARTINS<small>TWM</small></h1>
         <p class="tagline">Zombies took the city. <b>$100,000</b> waits in a bunker.<br/>Pick three. Escape. <em>Split it… or keep it all.</em></p>
         <div class="menu">
           ${run ? `<button class="btn big" data-a="continue">CONTINUE</button>` : ''}
