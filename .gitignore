@@ -16,3 +16,4 @@ npm-debug.log*
 # editor / OS
 .DS_Store
 *.tsbuildinfo
+.opengame/

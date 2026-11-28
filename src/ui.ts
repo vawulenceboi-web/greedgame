@@ -158,7 +158,7 @@ export class UI {
         <p>Design, code and level made for the OpenGame Jam.</p>
         <ul>
           <li><b>Music</b>: "Dark Times", "Darkest Child", "Volatile Reaction", "Lightless Dawn" by Kevin MacLeod (incompetech.com), CC BY 4.0.</li>
-          <li><b>Zombie sounds</b>: artisticdude, emopreben, arcadeparty (CC0), chibibagu (CC BY 3.0) via OpenGameArt. <b>Foley</b>: <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>.</li>
+          <li><b>Zombie sounds</b>: artisticdude, emopreben, arcadeparty (CC0), chibibagu (CC BY 3.0) via OpenGameArt. <b>Foley</b>: ElevenLabs.</li>
           <li><b>First-person arms & rifle</b>: "Animated FPS hands (rifle animation pack)" by Cransh (Sketchfab, CC BY 4.0).</li>
           <li><b>Zombies</b>: "Zombie" by pxltiger, "Zombie Hazmat" by LxNazarov (Sketchfab, CC BY 4.0).</li>
           <li><b>People</b>: Microsoft Rocketbox Avatar Library (MIT).</li>
