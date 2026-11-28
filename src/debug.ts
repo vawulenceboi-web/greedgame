@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { World, POINTS } from './world'
 import { Actor } from './actor'
+import { Viewmodel } from './viewmodel'
 
 // Dev-only viewer: index.html?debug=<shot>
 export async function debugView(shot: string) {
@@ -13,6 +14,18 @@ export async function debugView(shot: string) {
   const world = new World()
   await world.build()
   const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 600)
+  if (shot === 'vm') {
+    const vm = new Viewmodel(); await vm.load()
+    ;(window as any).__vm = vm
+    vm.model.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(vm.model)
+    console.log('VMBOX', JSON.stringify(box.min), JSON.stringify(box.max))
+    cam.position.set(0, 1.6, 70); cam.lookAt(0, 1.5, 40)
+    const clock = new THREE.Timer()
+    const loop = (now: number) => { clock.update(now); const dt = Math.min(0.05, clock.getDelta()); vm.update(dt, { moving: false, sprint: false, aiming: (window as any).__aim ?? false, lookDX: 0, lookDY: 0 }); world.update(dt, cam.position); renderer.render(world.scene, cam); vm.render(renderer, innerWidth / innerHeight); (window as any).__frames = ((window as any).__frames ?? 0) + 1; requestAnimationFrame(loop) }
+    requestAnimationFrame(loop)
+    return
+  }
   const actors: Actor[] = []
   const p = await Actor.create('m_soldier', 'player', {}, 'ak47')
   p.position.set(0, 0, 60); p.play('rifleIdle'); actors.push(p)

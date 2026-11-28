@@ -4,8 +4,8 @@ import { loadAudio, url } from './assets'
 type Music = 'tension' | 'action' | 'ending' | ''
 
 /**
- * Web Audio mixer. Sampled sound (Epidemic Sound effects, ElevenLabs voices, the creator's
- * library) plus synthesised layers: infected throats for variety, the tension pulse.
+ * Web Audio mixer. Sound effects, score and voices generated with ElevenLabs, plus
+ * synthesised layers: infected throats for variety, the tension pulse.
  */
 export class Audio {
   ctx: AudioContext | null = null
@@ -49,9 +49,9 @@ export class Audio {
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     const es = ['z_growl1', 'z_growl2', 'z_growl3', 'z_scream', 'z_attack', 'z_death', 'gun_ak', 'gun_smg', 'gun_shotgun', 'gun_pump', 'gun_reload', 'gun_empty',
-      'hit_flesh', 'hit_concrete', 'vault_open', 'hack_beep', 'alarm', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'sting_hit', 'page_turn', 'hurt', 'amb_city']
-    const lib = ['footsteps-walk', 'footsteps-run', 'small', 'car-1', 'police-siren']
-    await Promise.all([...es.map((f) => [f, `sfx/es/${f}.mp3`]), ...lib.map((f) => [f, `sfx/${f}.mp3`])].map(async ([name, path]) => {
+      'hit_flesh', 'hit_concrete', 'explosion', 'flare', 'vault_open', 'hack_beep', 'alarm', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'sting_hit', 'page_turn', 'hurt', 'amb_city']
+    const lib = ['footsteps-walk', 'footsteps-run', 'police-siren']
+    await Promise.all([...es, ...lib].map((f) => [f, `sfx/el/${f}.mp3`]).map(async ([name, path]) => {
       try { this.buffers.set(name, await c.decodeAudioData((await loadAudio(path)).slice(0))) } catch { /* a missing sound never blocks play */ }
     }))
     this.startAmbience()
@@ -199,7 +199,7 @@ export class Audio {
     if (!name) return
     let tr = this.tracks.get(name)
     if (!tr) {
-      const el = new window.Audio(url(`sfx/es/${files[name]}.mp3`))
+      const el = new window.Audio(url(`sfx/el/${files[name]}.mp3`))
       el.loop = true; el.crossOrigin = 'anonymous'; el.preload = 'auto'
       const src = c.createMediaElementSource(el)
       const gain = c.createGain(); gain.gain.value = 0

@@ -126,7 +126,8 @@ kbd { font-family: var(--body); font-weight: 700; background: var(--ink); color:
 .hc-b { flex: 1; } .hc-b b { font-family: var(--head); font-weight: 400; letter-spacing: 1px; font-size: 17px; color: var(--c); }
 .hc .hpb i { background: #e9e2d0; } .hc .bar { height: 6px; margin-top: 2px; }
 .loy-row { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--loy); } .loy-row .bar { flex: 1; }
-.hc .state { position: absolute; right: 6px; top: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #ff6a5a; }
+.hc .state { position: absolute; right: 6px; top: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #ffb35a; }
+.hc.down .state, .hc.hostile .state { color: #ff6a5a; }
 .hc.down { animation: downPulse .8s infinite; } .hc.dead { opacity: .35; filter: grayscale(1); } .hc.hostile { border-left-color: var(--red); background: #3a0d0acc; }
 @keyframes downPulse { 50% { background: #5a140fcc; } }
 .hud-bl { position: absolute; left: 22px; bottom: 22px; display: flex; flex-direction: column; gap: 10px; width: 280px; }

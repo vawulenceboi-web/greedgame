@@ -112,8 +112,8 @@ export class UI {
         <h2>CREDITS</h2>
         <p>Design, code and level made for the OpenGame Jam.</p>
         <ul>
-          <li><b>Voices</b>: generated with <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>.</li>
-          <li><b>Sound effects & music</b>: <a href="https://www.epidemicsound.com" target="_blank" rel="noopener">Epidemic Sound</a>.</li>
+          <li><b>Voices, sound effects & music</b>: generated with <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>.</li>
+          <li><b>First-person arms & rifle</b>: "Animated FPS hands (rifle animation pack)" by Cransh (Sketchfab, CC BY 4.0).</li>
           <li><b>Zombies</b>: "Zombie" by pxltiger, "Zombie Hazmat" by LxNazarov (Sketchfab, CC BY 4.0).</li>
           <li><b>People</b>: Microsoft Rocketbox Avatar Library (MIT).</li>
           <li><b>Guns</b>: AK-47 by Vlasov Daniil, MP5 by José Luis Ruiz, Remington 870 by Jamie McFarlane (CC BY 4.0).</li>
@@ -247,6 +247,7 @@ export class UI {
     // crosshair spread
     const sp = 8 + (g.spread * 600) + (p.speedNow > 0.5 ? 8 : 0) - g.aimBlend * 4
     ;($('#xhair') as HTMLElement).style.setProperty('--s', `${sp}px`)
+    ;($('#xhair') as HTMLElement).style.opacity = String(1 - g.aimBlend)
     // objective marker
     const o = g.objectiveScreen()
     const m = $('#marker')
@@ -267,16 +268,16 @@ export class UI {
         ;($('.hpb i', el) as HTMLElement).style.width = `${Math.max(0, c.a.hp) / c.a.maxHp * 100}%`
         ;($('.loy i', el) as HTMLElement).style.width = `${c.loyalty}%`
         el.classList.toggle('down', c.state === 'downed')
-        el.classList.toggle('dead', c.state === 'dead')
+        el.classList.toggle('dead', c.state === 'dead' || c.state === 'gone')
         el.classList.toggle('hostile', c.state === 'hostile' && c.traitor)
-        $('.state', el).textContent = c.state === 'downed' ? `DOWN ${Math.max(0, Math.ceil(30 - c.downT))}s` : c.state === 'dead' ? 'DEAD' : c.state === 'hostile' && c.traitor ? 'HOSTILE' : c.state === 'hack' ? 'HACKING' : ''
+        $('.state', el).textContent = c.state === 'downed' ? `DOWN ${Math.max(0, Math.ceil(30 - c.downT))}s` : c.state === 'dead' ? 'DEAD' : c.state === 'gone' ? 'DESERTED' : c.state === 'hostile' && c.traitor ? 'HOSTILE' : c.state === 'hack' ? 'HACKING' : c.mood(g.carrying)
       }
     }
     for (const c of g.crew) {
       const tag = $(`.tag[data-id=${c.def.id}]`)
       if (!tag) continue
       const s = g.crewScreen(c)
-      const show = s.visible && c.state !== 'dead'
+      const show = s.visible && c.state !== 'dead' && c.state !== 'gone'
       tag.classList.toggle('hide', !show)
       tag.classList.toggle('down', c.state === 'downed')
       tag.classList.toggle('hostile', c.traitor && c.state === 'hostile')

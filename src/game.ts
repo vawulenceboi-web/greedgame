@@ -10,12 +10,21 @@ import { Horde, turnTo, type Zombie } from './zombies'
 import { World, POINTS } from './world'
 import { loadGLB } from './assets'
 import type { UI } from './ui'
+import { Viewmodel } from './viewmodel'
 
 export type Phase = 'boot' | 'title' | 'story' | 'select' | 'street' | 'hack' | 'loot' | 'escape' | 'choice' | 'showdown' | 'dead' | 'ending'
 
 interface Pickup { kind: 'ammo' | 'med'; mesh: THREE.Object3D; pos: THREE.Vector3; taken: boolean }
 
 const UP = new THREE.Vector3(0, 1, 0)
+function raySphereT(o: THREE.Vector3, d: THREE.Vector3, c: THREE.Vector3, r: number) {
+  const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z
+  const b = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - r * r
+  const disc = b * b - cc
+  if (disc < 0) return null
+  const t = -b - Math.sqrt(disc)
+  return t >= 0 ? t : null
+}
 
 export class Game {
   renderer: THREE.WebGLRenderer
@@ -51,7 +60,10 @@ export class Game {
   portraits = new Map<string, string>()
   stats = { kills: 0, headshots: 0, shots: 0, hits: 0, time: 0, lost: 0, revives: 0 }
   // player state
-  gun: GunSpec = GUNS.ak47
+  gun: GunSpec = { ...GUNS.ak47, name: 'M4 CARBINE', reload: 1.9 }
+  vm = new Viewmodel()
+  fpsActive = false
+  private bobT = 0
   mag = 30
   reserve = 150
   fireT = 0
@@ -66,7 +78,9 @@ export class Game {
   deadT = 0
   interactT = 0
   private noises: { pos: THREE.Vector3; r: number; t: number }[] = []
-  private pickups: Pickup[] = []
+  pickups: Pickup[] = []
+  private barkT = 0
+  canBark() { const now = performance.now(); if (now - this.barkT < 4500) return false; this.barkT = now; return true }
   private beacon!: THREE.Mesh
   private clock = new THREE.Timer()
   private titleT = 0
@@ -90,7 +104,7 @@ export class Game {
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.PCFShadowMap
     r.toneMapping = THREE.ACESFilmicToneMapping
-    r.toneMappingExposure = 1.75
+    r.toneMappingExposure = 2.15
     r.outputColorSpace = THREE.SRGBColorSpace
     container.appendChild(r.domElement)
     r.domElement.id = 'game-canvas'
@@ -121,6 +135,7 @@ export class Game {
     this.beacon.visible = false
     this.world.scene.add(this.beacon)
     progress('Waking the dead')
+    await this.vm.load()
     const [player] = await Promise.all([
       Actor.create('m_soldier', 'player', {}, 'ak47'),
       this.horde.create({ walker: 14, brute: 3, turned: 9 }),
@@ -277,7 +292,9 @@ export class Game {
     })
     for (const c of this.candidates) if (!this.selected.includes(c.def.id)) c.a.root.visible = false
     const p = this.player
-    p.root.visible = true
+    p.root.visible = false
+    this.fpsActive = true
+    this.vm.draw()
     p.position.copy(POINTS.start)
     p.yaw = Math.PI
     this.camYaw = Math.PI
@@ -395,6 +412,8 @@ export class Game {
     this.input.enabled = false
     this.input.unlock()
     this.audio.footsteps('')
+    this.fpsActive = false
+    this.player.root.visible = true
     if (!standing.length) { this.ending('lonewolf'); return }
     this.phase = 'choice'
     this.audio.setMusic('tension')
@@ -426,6 +445,11 @@ export class Game {
     this.cinematic = null
     this.input.enabled = true
     this.input.lock()
+    this.fpsActive = true
+    this.player.root.visible = false
+    this.camYaw = this.player.yaw
+    this.camPitch = 0
+    this.vm.draw()
     this.audio.setMusic('action')
     this.audio.setTension(1)
     this.audio.ui('sting')
@@ -474,6 +498,8 @@ export class Game {
     }
     if (id === 'blood' || id === 'lonewolf') take = this.bag
     this.phase = 'ending'
+    this.fpsActive = false
+    this.player.root.visible = this.player.alive || true
     this.input.enabled = false
     this.input.unlock()
     this.audio.footsteps('')
@@ -500,7 +526,7 @@ export class Game {
     if (this.phase === 'title' || this.phase === 'select' || this.phase === 'story' || this.phase === 'boot') return []
     const out: Actor[] = []
     if (this.player.alive) out.push(this.player)
-    for (const c of this.crew) if (c.state !== 'dead' && c.state !== 'aboard') out.push(c.a)
+    for (const c of this.crew) if (c.state !== 'dead' && c.state !== 'aboard' && c.state !== 'gone') out.push(c.a)
     return out
   }
 
@@ -558,8 +584,7 @@ export class Game {
     const saved = this.crew.find((c) => c.a === q.target && c.standing)
     if (saved && saved.savedT <= 0 && q.a.position.distanceTo(saved.a.position) < 3) {
       saved.savedT = 8
-      saved.loyalty = Math.min(100, saved.loyalty + 3)
-      this.ui.toast(`Saved ${saved.def.name}  Loyalty +3`, saved.def.color, 2)
+      saved.setLoyalty(this, 4, 'you saved them')
     }
   }
 
@@ -584,6 +609,8 @@ export class Game {
     p.stanceYaw = 0
     p.aimPitch = 0
     p.play('dying', 0.15, { once: true })
+    p.root.visible = true
+    this.fpsActive = false
     this.phase = 'dead'
     this.deadT = 0
     this.input.enabled = false
@@ -633,6 +660,7 @@ export class Game {
     this.audio.update(real, this.player ? Math.max(0, this.player.hp) / this.player.maxHp : 1, fireD)
     if (playing || this.phase === 'dead') this.ui.hud(this)
     this.renderer.render(this.world.scene, this.camera)
+    if (this.fpsActive && this.player.alive) this.vm.render(this.renderer, this.camera.aspect)
     this.input.endFrame()
     ;(window as any).__frames = ((window as any).__frames ?? 0) + 1
     ;(window as any).__info = this.renderer.info.render
@@ -700,8 +728,7 @@ export class Game {
     this.world.collide(p.position, p.radius)
     p.speedNow = speed
     // facing
-    if (sprint) p.yaw = turnTo(p.yaw, Math.atan2(dir.x, dir.z), dt * 10)
-    else if (moving || aiming || firing || reloading) p.yaw = turnTo(p.yaw, this.camYaw, dt * 14)
+    p.yaw = this.camYaw
     // stance: square the rifle to the crosshair when it matters
     if (aiming || firing) {
       const gd = p.gunDirWorld(new THREE.Vector3())
@@ -731,6 +758,7 @@ export class Game {
     } else if ((inp.hit('KeyR') && this.mag < this.gun.mag && this.reserve > 0) || (this.mag === 0 && this.reserve > 0 && inp.lmbPressed)) {
       this.reloadT = this.gun.reload
       p.play('rifleReload', 0.15, { once: true, restart: true, timeScale: 3.27 / this.gun.reload })
+      this.vm.reload(this.gun.reload)
       this.audio.reload()
     } else if (firing && this.fireT <= 0) {
       if (this.mag > 0) this.firePlayer()
@@ -747,35 +775,34 @@ export class Game {
         k.taken = true
         k.mesh.visible = false
         if (k.kind === 'ammo') { this.reserve += 90; this.ui.toast('+90 rounds', '#d8b440', 2) }
-        else { p.hp = Math.min(p.maxHp, p.hp + 45); this.ui.toast('+45 health', '#e06060', 2) }
+        else {
+          p.hp = Math.min(p.maxHp, p.hp + 45); this.ui.toast('+45 health', '#e06060', 2)
+          // taking the medkit while a friend bleeds next to you is noticed
+          for (const c of this.crew) if (c.standing && c.a.hp < c.a.maxHp * 0.5 && c.a.position.distanceTo(p.position) < 10) c.setLoyalty(this, -5, 'saw you take the medkit')
+        }
         this.audio.ui('good')
       }
     }
-    // weapon light follows the muzzle
-    p.muzzleWorld(this.flash.position)
-    this.flash.target.position.copy(this.flash.position).addScaledVector(p.gunDirWorld(new THREE.Vector3()), 10)
-    this.flash.intensity = 55
-    this.updateCamera(real)
+    this.vm.update(real, { moving, sprint, aiming, lookDX: inp.mouseDX, lookDY: inp.mouseDY })
+    this.updateCamera(real, moving ? (sprint ? 12 : 8) : 0)
+    // the weapon light rides under the barrel
+    this.flash.position.copy(this._v.set(0.12, -0.12, -0.3).applyMatrix4(this.camera.matrixWorld))
+    this.flash.target.position.copy(this._w.set(0.02, -0.03, -10).applyMatrix4(this.camera.matrixWorld))
+    this.flash.intensity = 60
   }
 
-  private updateCamera(real: number) {
+  private updateCamera(real: number, bobRate: number) {
     const p = this.player
     const yaw = this.camYaw, pitch = this.camPitch
     const f = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
-    const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw))
-    const pivot = new THREE.Vector3(p.position.x, 1.58, p.position.z)
-    const dist = THREE.MathUtils.lerp(2.9, 1.45, this.aimBlend)
-    const shoulder = THREE.MathUtils.lerp(0.62, 0.5, this.aimBlend)
-    const base = pivot.clone().addScaledVector(right, shoulder)
-    const back = f.clone().negate()
-    const hit = this.world.raycast(base, back, dist + 0.3)
-    const d = hit !== null ? Math.max(0.4, hit - 0.3) : dist
-    this.camDist += (d - this.camDist) * Math.min(1, real * (d < this.camDist ? 25 : 6))
+    if (bobRate) this.bobT += real * bobRate
+    const bob = bobRate ? Math.abs(Math.sin(this.bobT)) * 0.035 * (1 - this.aimBlend * 0.7) : 0
     const cam = this.camera
-    cam.position.copy(base).addScaledVector(back, this.camDist).add(new THREE.Vector3(0, 0.12, 0))
-    if (this.shake > 0) { this.shake -= real; cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.3, (Math.random() - 0.5) * this.shake * 0.3, 0)) }
+    cam.position.set(p.position.x, 1.62 + bob, p.position.z)
+    if (this.shake > 0) { this.shake -= real; cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.12, (Math.random() - 0.5) * this.shake * 0.12, 0)) }
     cam.lookAt(cam.position.clone().add(f))
-    const fov = THREE.MathUtils.lerp(64, 46, this.aimBlend)
+    cam.updateMatrixWorld()
+    const fov = THREE.MathUtils.lerp(72, 52, this.aimBlend)
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
 
@@ -786,8 +813,9 @@ export class Game {
     this.fireT = 60 / gun.rpm
     this.stats.shots++
     const cam = this.camera
-    const muzzle = p.muzzleWorld(new THREE.Vector3())
-    this.fx.muzzle(muzzle, gun.kind === 'shotgun' ? 1.4 : 1)
+    const muzzle = this.vm.muzzleWorld(cam, new THREE.Vector3())
+    this.vm.fire()
+    this.fx.muzzle(muzzle, 0.6)
     this.audio.gun(gun.kind, undefined, true)
     this.makeNoise(p.position, 40)
     this.recoil += gun.kind === 'shotgun' ? 0.045 : 0.012
@@ -799,7 +827,7 @@ export class Game {
     for (let k = 0; k < gun.pellets; k++) {
       const dir = f.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2).multiplyScalar(baseSpread)).normalize()
       const origin = cam.position.clone()
-      const skip = cam.position.distanceTo(p.position) * 0.9
+      const skip = 0.25
       const wt = this.world.raycast(origin.clone().addScaledVector(dir, skip), dir, gun.range)
       const worldT = wt === null ? gun.range + skip : wt + skip
       let best: { t: number; head: boolean; z?: Zombie; c?: CrewMate } | null = null
@@ -813,6 +841,14 @@ export class Game {
         const h = c.a.rayHit(origin, dir, worldT)
         if (h && h.t > skip && (!best || h.t < best.t)) best = { ...h, c }
       }
+      let drum = -1
+      for (let i = 0; i < this.world.explosives.length; i++) {
+        const ex = this.world.explosives[i]
+        if (!ex.alive) continue
+        const th = raySphereT(origin, dir, ex.pos, 0.55)
+        if (th !== null && th > skip && th < worldT + 0.6 && (!best || th < best.t)) { best = null; drum = i; break }
+      }
+      if (drum >= 0) { this.blowDrum(drum, true); anyHit = true; continue }
       const t = best ? best.t : worldT
       const end = origin.clone().addScaledVector(dir, t)
       if (k < 3) this.fx.tracer(muzzle, end)
@@ -834,6 +870,32 @@ export class Game {
       }
     }
     if (anyHit) { this.stats.hits++; this.ui.hitmarker(anyHead) }
+  }
+
+  blowDrum(i: number, byPlayer: boolean) {
+    const pos = this.world.explode(i)
+    if (!pos) return
+    this.audio.play('explosion', { pos, volume: 1.2, range: 120 })
+    this.shake = Math.max(this.shake, Math.max(0, 1 - pos.distanceTo(this.player.position) / 25))
+    this.makeNoise(pos, 70)
+    this.fx.sparks(pos.clone().setY(1))
+    for (const z of this.horde.list) {
+      if (!z.a.alive) continue
+      const d = z.a.position.distanceTo(pos)
+      if (d < 6.5) this.horde.damage(z, 450 * (1 - d / 6.5) + 30, pos, false, byPlayer)
+    }
+    for (const c of this.crew) {
+      if (!c.standing) continue
+      const d = c.a.position.distanceTo(pos)
+      if (d < 5) {
+        c.takeDamage(this, 70 * (1 - d / 5), false)
+        if (byPlayer && c.state !== 'hostile') { c.loyalty = Math.max(0, c.loyalty - 10); this.ui.toast(`${c.def.name} got caught in your blast  Loyalty −10`, '#e05a4a') }
+      }
+    }
+    const dp = this.player.position.distanceTo(pos)
+    if (dp < 5 && this.player.alive) { this.player.hp -= 55 * (1 - dp / 5); this.ui.damage(); if (this.player.hp <= 0) this.playerDown() }
+    // chain reaction
+    this.world.explosives.forEach((ex, j) => { if (ex.alive && ex.pos.distanceTo(pos) < 4.5) setTimeout(() => this.blowDrum(j, byPlayer), 180) })
   }
 
   private updatePhase(dt: number) {

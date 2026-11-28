@@ -37,23 +37,39 @@ export class World {
   moon!: THREE.DirectionalLight
   ash!: THREE.Points
   flameTex!: THREE.Texture
+  explosionTex!: THREE.Texture
+  burstTex!: THREE.Texture
+  explosives: { pos: THREE.Vector3; obj: THREE.Object3D; circle: Circle; alive: boolean }[] = []
+  flashers: { light: THREE.PointLight; bars: THREE.Mesh[]; phase: number }[] = []
+  lamps: { light: THREE.SpotLight | null; bulb: THREE.Mesh; flicker: boolean; base: number }[] = []
+  groundFog: THREE.Sprite[] = []
+  neon: { mat: THREE.MeshStandardMaterial; flicker: boolean }[] = []
   smokeTex!: THREE.Texture
   bunkerDoorBox!: Box
   time = 0
 
   async build(onStep?: () => void) {
     const s = this.scene
-    s.background = new THREE.Color(0x0b0f14)
-    s.fog = new THREE.FogExp2(0x151a20, 0.018)
+    s.background = new THREE.Color(0x1b2230)
+    s.fog = new THREE.FogExp2(0x2a3242, 0.0115)
     this.sky()
     this.lights()
     this.ground()
-    this.flameTex = canvasTex(64, 128, (g) => {
+    this.flameTex = loadTexture('fx/flame-sprite.webp')
+    this.smokeTex = loadTexture('fx/smoke.webp')
+    this.flameTex.wrapS = this.flameTex.wrapT = this.smokeTex.wrapS = this.smokeTex.wrapT = THREE.ClampToEdgeWrapping
+    this.flameTex.colorSpace = this.smokeTex.colorSpace = THREE.SRGBColorSpace
+    this.explosionTex = loadTexture('fx/explosion-flipbook.webp')
+    this.explosionTex.wrapS = this.explosionTex.wrapT = THREE.ClampToEdgeWrapping
+    this.explosionTex.colorSpace = THREE.SRGBColorSpace
+    this.burstTex = loadTexture('fx/fireburst-sprite.webp')
+    this.burstTex.colorSpace = THREE.SRGBColorSpace
+    if (false) canvasTex(64, 128, (g) => {
       const grd = g.createRadialGradient(32, 92, 2, 32, 80, 60)
       grd.addColorStop(0, 'rgba(255,240,190,1)'); grd.addColorStop(0.25, 'rgba(255,160,50,0.95)'); grd.addColorStop(0.6, 'rgba(200,60,10,0.5)'); grd.addColorStop(1, 'rgba(80,10,0,0)')
       g.fillStyle = grd; g.beginPath(); g.ellipse(32, 78, 26, 50, 0, 0, Math.PI * 2); g.fill()
     })
-    this.smokeTex = canvasTex(64, 64, (g) => {
+    if (false) canvasTex(64, 64, (g) => {
       const grd = g.createRadialGradient(32, 32, 2, 32, 32, 32)
       grd.addColorStop(0, 'rgba(40,38,36,0.55)'); grd.addColorStop(1, 'rgba(20,20,20,0)')
       g.fillStyle = grd; g.fillRect(0, 0, 64, 64)
@@ -62,6 +78,7 @@ export class World {
     await Promise.all([this.buildings(), this.bunker(), this.props()])
     onStep?.()
     this.skyline()
+    this.dressing()
     this.ashParticles()
     this.edges()
   }
@@ -100,9 +117,9 @@ export class World {
   }
 
   private lights() {
-    const hemi = new THREE.HemisphereLight(0x6d7ea8, 0x1a1410, 0.55)
+    const hemi = new THREE.HemisphereLight(0x9fb2dc, 0x3a2e26, 1.35)
     this.scene.add(hemi)
-    const moon = new THREE.DirectionalLight(0xa9b8e8, 1.1)
+    const moon = new THREE.DirectionalLight(0xb7c6f0, 2.1)
     moon.position.set(-30, 60, -40)
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
@@ -205,17 +222,18 @@ export class World {
     return { pivot, w: w * c + d * s, d: w * s + d * c, h: size.y * k }
   }
 
-  private shade(obj: THREE.Object3D, opts: { cast?: boolean; receive?: boolean; darken?: number; burnt?: boolean } = {}) {
+  private shade(obj: THREE.Object3D, opts: { cast?: boolean; receive?: boolean; darken?: number; burnt?: boolean; tint?: THREE.Color } = {}) {
     obj.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.castShadow = opts.cast ?? true
       m.receiveShadow = opts.receive ?? true
-      if (opts.darken !== undefined || opts.burnt) {
+      if (opts.darken !== undefined || opts.burnt || opts.tint) {
         const mats = Array.isArray(m.material) ? m.material : [m.material]
         const next = mats.map((mm) => {
           const c = (mm as THREE.MeshStandardMaterial).clone()
           if (c.color) c.color.multiplyScalar(opts.darken ?? 1)
+          if (opts.tint && c.color) c.color.multiply(opts.tint)
           if (opts.burnt && c.color) { c.color.lerp(new THREE.Color(0x1a1512), 0.55); c.roughness = 0.95; c.metalness = 0.2 }
           return c
         })
@@ -248,8 +266,9 @@ export class World {
         const res = this.place(obj, w, 'max', 0, 0, rot, 0, 38)
         const d = Math.min(res.d, depths[idx] + 6)
         res.pivot.position.set(row.x0 + row.dir * d / 2, 0, z + w / 2)
-        this.shade(obj, { darken: 0.75 })
+        this.shade(obj, { darken: 0.75, tint: this.buildingTint(k) })
         this.boxes.push({ minX: Math.min(row.x0, row.x0 + row.dir * d), maxX: Math.max(row.x0, row.x0 + row.dir * d), minZ: z, maxZ: z + w, h: res.h })
+        this.storefront(row.x0 - row.dir * 0.06, z + w / 2, w - 0.6, row.dir > 0 ? -Math.PI / 2 : Math.PI / 2, k)
         z += w + 0.6
       }
     }
@@ -270,7 +289,8 @@ export class World {
           const cx = sx * (x + w / 2)
           if (x + w / 2 < 14) { x += w; continue }
           res.pivot.position.set(cx, 0, row.z0 + row.dir * d / 2)
-          this.shade(obj, { darken: 0.75 })
+          this.shade(obj, { darken: 0.75, tint: this.buildingTint(k) })
+          this.storefront(cx, row.z0 - row.dir * 0.06, w - 0.6, row.dir > 0 ? Math.PI : 0, k)
           this.boxes.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: Math.min(row.z0, row.z0 + row.dir * d), maxZ: Math.max(row.z0, row.z0 + row.dir * d), h: res.h })
           x += w + 0.6
         }
@@ -520,7 +540,239 @@ export class World {
     const trashes: [number, number][] = [[12, 46], [-12, 20], [-12, -54], [12, -24]]
     for (const [x, z] of trashes) prop(trash, 1.0, x, z, Math.random() * 6, 0.4, 'y')
     prop(gen, 1.2, 8, -76, 0.4, 0.6)
+    // more of the evacuation that never made it out
+    car(camry, -6, 61, 2.9, 4.6, true); this.fire(-6, 61, 0.8, 0.6, false)
+    car(suv, 6.5, 30, -0.2, 4.8)
+    car(sedan, -5.5, 12, 1.2, 4.6)
+    car(cop, -4, -10, -0.9, 5)
+    car(danfo, 30, 5, 1.62, 6, true); this.fire(30, 5, 1.6, 1.2, false)
+    car(camry, 46, -3, 1.4, 4.6)
+    car(sedan, -32, 4, -1.5, 4.6, true)
+    car(suv, -5, -76, 0.8, 4.8)
+    car(camry, 14, -82, 1.9, 4.6, true); this.fire(14, -82, 0.9, 0.8)
+    car(sedan, -15, -86, 0.4, 4.6)
+    // red fuel drums: shoot them
+    const drum = barrel.clone(true)
+    drum.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mm = (m.material as THREE.MeshStandardMaterial).clone(); mm.color.setRGB(0.85, 0.16, 0.1); mm.emissive = new THREE.Color(0x330404); m.material = mm } })
+    const drums: [number, number][] = [[-7, 44], [7.5, 22], [-8, 2.5], [4.5, -16], [-7.5, -40], [7, -52], [-3, -66], [3.5, -66.5], [-26, 6], [-42, -7], [24, -6], [10, -80]]
+    for (const [x, z] of drums) {
+      const o = drum.clone(true); this.shade(o)
+      const res = this.place(o, 1.0, 'y', x, z, Math.random() * 6)
+      const circle = { x, z, r: 0.42, h: 1 }
+      this.circles.push(circle)
+      this.explosives.push({ pos: new THREE.Vector3(x, 0.5, z), obj: res.pivot, circle, alive: true })
+    }
   }
+
+  private buildingTint(k: number) {
+    const r = rand(k * 97 + 13)
+    const palette = [0xb8b0a6, 0x9aa3ad, 0xc4a98c, 0x8f9a8a, 0xa89a9a, 0xd0c8b8, 0x7f8794]
+    return new THREE.Color(palette[Math.floor(r() * palette.length)]).multiplyScalar(0.9 + r() * 0.35)
+  }
+
+  /** Street-level shopfronts: shutters, smashed windows, signs, graffiti, posters. */
+  private storefront(x: number, z: number, w: number, rotY: number, k: number) {
+    const r = rand(k * 31 + 7)
+    const shops = ['PHARMACY', 'LIQUOR', 'PAWN & GOLD', 'DINER', 'HARDWARE', 'LAUNDRY', 'MOBILE REPAIR', 'BAKERY', 'GUNS & AMMO', 'GROCERY', 'BLACKWATER BANK', 'HOTEL']
+    const name = shops[Math.floor(r() * shops.length)]
+    const neonCol = ['#ff3b5c', '#3bd1ff', '#ffd23b', '#7bff6a', '#ff8a2a'][Math.floor(r() * 5)]
+    const tex = canvasTex(1024, 256, (g) => {
+      const W = 1024, H = 256
+      g.fillStyle = ['#2b2826', '#30302e', '#3a332c', '#2a2f33'][Math.floor(r() * 4)]; g.fillRect(0, 0, W, H)
+      // sign band
+      g.fillStyle = '#141414'; g.fillRect(0, 0, W, 54)
+      g.font = 'bold 40px Impact, Arial Black, sans-serif'; g.textAlign = 'center'
+      g.shadowColor = neonCol; g.shadowBlur = 16; g.fillStyle = neonCol; g.fillText(name, W / 2, 42); g.shadowBlur = 0
+      const bays = 3 + Math.floor(r() * 2)
+      const bw = W / bays
+      for (let i = 0; i < bays; i++) {
+        const x0 = i * bw + 14, y0 = 70, ww = bw - 28, hh = H - 78
+        const kind = r()
+        if (kind < 0.38) { // rolling shutter
+          g.fillStyle = '#5d5d58'; g.fillRect(x0, y0, ww, hh)
+          for (let y = y0; y < y0 + hh; y += 7) { g.fillStyle = y % 14 ? '#6a6a64' : '#4a4a46'; g.fillRect(x0, y, ww, 3) }
+          if (r() < 0.6) { g.save(); g.translate(x0 + ww / 2, y0 + hh / 2); g.rotate(-0.12); g.font = 'bold 34px Impact, sans-serif'; g.fillStyle = ['#d43a2a', '#e8e8e8', '#33c46a', '#e8c23a'][Math.floor(r() * 4)]; g.fillText(['THEY HEAR YOU', 'NO LOOTING', 'GOD HELP US', 'DEAD INSIDE', 'RUN', 'EVAC → NORTH', 'B.W.C.'][Math.floor(r() * 7)], 0, 10); g.restore() }
+        } else if (kind < 0.72) { // smashed window, dark interior
+          const grd = g.createLinearGradient(x0, y0, x0 + ww, y0 + hh); grd.addColorStop(0, '#10161a'); grd.addColorStop(1, '#1c262c')
+          g.fillStyle = grd; g.fillRect(x0, y0, ww, hh)
+          g.strokeStyle = 'rgba(200,220,230,0.35)'; g.lineWidth = 2
+          const cx = x0 + ww * (0.3 + r() * 0.4), cy = y0 + hh * (0.3 + r() * 0.4)
+          for (let j = 0; j < 9; j++) { const a = r() * 6.28; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * ww, cy + Math.sin(a) * hh); g.stroke() }
+          g.fillStyle = '#0a0d0f'; g.beginPath(); g.ellipse(cx, cy, ww * 0.18, hh * 0.22, r(), 0, 7); g.fill()
+          g.strokeStyle = '#4a4440'; g.lineWidth = 8; g.strokeRect(x0, y0, ww, hh)
+        } else { // boarded up
+          g.fillStyle = '#16191b'; g.fillRect(x0, y0, ww, hh)
+          for (let j = 0; j < 4; j++) { g.save(); g.translate(x0 + ww / 2, y0 + 20 + j * hh / 4); g.rotate((r() - 0.5) * 0.3); g.fillStyle = ['#7a5a3a', '#8a6a46', '#6a4d32'][j % 3]; g.fillRect(-ww / 2 - 6, -12, ww + 12, 26); g.restore() }
+          g.fillStyle = '#d43a2a'; g.font = 'bold 26px Impact, sans-serif'; g.fillText(r() < 0.5 ? 'SURVIVORS INSIDE' : 'KEEP OUT', x0 + ww / 2, y0 + hh / 2)
+        }
+      }
+      // posters and a bloody handprint
+      for (let j = 0; j < 2; j++) {
+        const px = r() * (W - 80), py = 80 + r() * 90
+        g.fillStyle = '#d8cfb6'; g.fillRect(px, py, 60, 80); g.fillStyle = '#9b1d16'; g.fillRect(px + 4, py + 4, 52, 16)
+        g.fillStyle = '#222'; g.font = 'bold 11px Arial'; g.textAlign = 'left'; g.fillText('EVACUATION', px + 5, py + 34); g.fillText('ZONE 7', px + 5, py + 48); g.fillText('STAY INDOORS', px + 5, py + 62)
+      }
+      if (r() < 0.5) { g.fillStyle = 'rgba(110,10,8,0.85)'; const hx = r() * W, hy = 120 + r() * 80; g.beginPath(); g.ellipse(hx, hy, 14, 18, 0, 0, 7); g.fill(); for (let f = 0; f < 4; f++) { g.fillRect(hx - 14 + f * 8, hy - 40, 5, 24); g.fillRect(hx - 12 + f * 8, hy + 10, 3, 30 + r() * 40) } }
+      // grime
+      for (let j = 0; j < 220; j++) { g.fillStyle = `rgba(0,0,0,${r() * 0.18})`; g.fillRect(r() * W, r() * H, 4 + r() * 30, 2 + r() * 12) }
+    })
+    const emiss = canvasTex(8, 8, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 8, 8) })
+    void emiss
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, emissive: new THREE.Color(neonCol), emissiveIntensity: 0.0 })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, 4.4), mat)
+    mesh.position.set(x, 2.2, z)
+    mesh.rotation.y = rotY
+    mesh.receiveShadow = true
+    this.scene.add(mesh)
+    // neon glow strip over the sign
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(neonCol), emissiveIntensity: 1.6, transparent: true, opacity: 0.0 })
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.5, 0.5), glowMat)
+    strip.position.set(0, 1.97, 0.01)
+    mesh.add(strip)
+    this.neon.push({ mat: glowMat, flicker: r() < 0.4 })
+    // awning on some
+    if (r() < 0.45) {
+      const aw = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.12, 1.4), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(r(), 0.45, 0.28), roughness: 0.9 }))
+      aw.position.set(0, 1.85, 0.7)
+      aw.rotation.x = 0.18
+      aw.castShadow = true
+      mesh.add(aw)
+    }
+  }
+
+  /** Lamps, flashers, flares, debris, ground fog and smoke columns over the skyline. */
+  private dressing() {
+    const r = rand(2024)
+    // street lamps (a few still lit, some flickering)
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.6, metalness: 0.5 })
+    const bulbOn = new THREE.MeshStandardMaterial({ color: 0xffe0a8, emissive: 0xffb860, emissiveIntensity: 3 })
+    const bulbOff = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 })
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.12, 6.5, 8)
+    const armGeo = new THREE.BoxGeometry(1.4, 0.1, 0.12)
+    const headGeo = new THREE.BoxGeometry(0.5, 0.14, 0.26)
+    let lit = 0
+    for (let z = 76; z > -78; z -= 19) {
+      for (const sx of [-1, 1]) {
+        if (Math.abs(z) < 12) continue
+        const x = sx * 9.6
+        const g = new THREE.Group()
+        const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.y = 3.25; pole.castShadow = true
+        const arm = new THREE.Mesh(armGeo, poleMat); arm.position.set(-sx * 0.6, 6.4, 0)
+        const on = r() < 0.55
+        const head = new THREE.Mesh(headGeo, on ? bulbOn.clone() : bulbOff); head.position.set(-sx * 1.2, 6.3, 0)
+        g.add(pole, arm, head)
+        g.position.set(x, 0, z + sx * 6)
+        if (sx > 0 && Math.random() < 0.3) g.rotation.z = 0.12 // knocked crooked
+        this.scene.add(g)
+        this.circles.push({ x, z: z + sx * 6, r: 0.18, h: 6 })
+        let light: THREE.SpotLight | null = null
+        if (on && lit < 3) {
+          lit++
+          light = new THREE.SpotLight(0xffc27a, 70, 26, 0.85, 0.6, 1.2)
+          light.position.set(x - sx * 1.2, 6.2, z + sx * 6)
+          light.target.position.set(x - sx * 3, 0, z + sx * 6)
+          this.scene.add(light, light.target)
+        }
+        if (on) this.lamps.push({ light, bulb: head, flicker: r() < 0.35, base: 70 })
+      }
+    }
+    // emergency lights: a flasher bar on every police car and the cordon
+    const barGeo = new THREE.BoxGeometry(0.35, 0.12, 0.2)
+    const flasherAt: [number, number][] = [[3.5, 66], [6, -58], [-44, 7.5], [-4, -10]]
+    for (const [x, z] of flasherAt) {
+      const red = new THREE.Mesh(barGeo, new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1a1a, emissiveIntensity: 3 }))
+      const blue = new THREE.Mesh(barGeo, new THREE.MeshStandardMaterial({ color: 0x000033, emissive: 0x2a5cff, emissiveIntensity: 3 }))
+      red.position.set(x - 0.2, 1.62, z); blue.position.set(x + 0.2, 1.62, z)
+      this.scene.add(red, blue)
+      const light = new THREE.PointLight(0xff2020, 16, 16, 1.8)
+      light.position.set(x, 2.2, z)
+      this.scene.add(light)
+      this.flashers.push({ light, bars: [red, blue], phase: r() * 6 })
+    }
+    // road flares: red glow and hiss along the escape route
+    const flareTex = this.burstTex
+    const flares: [number, number][] = [[-14, 1], [-20, -2], [-28, 1.5], [-36, -1], [-46, 4], [0, -62], [-3, -70]]
+    for (const [x, z] of flares) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: 0xff3020, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
+      s.position.set(x, 0.15, z); s.scale.setScalar(0.9)
+      s.userData.flare = true
+      this.scene.add(s)
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0x881010, emissive: 0xff2010, emissiveIntensity: 2 }))
+      stick.rotation.z = Math.PI / 2; stick.position.set(x, 0.04, z)
+      this.scene.add(stick)
+      this.fires.push({ light: new THREE.PointLight(0, 0, 0), flames: [s], base: 0, pos: new THREE.Vector3(x, 0, z) })
+    }
+    // debris: rubble chunks along the curbs and scattered paper
+    const rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 1 }), 320)
+    const paper = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 0.22), new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 1, side: THREE.DoubleSide }), 260)
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
+    for (let i = 0; i < 320; i++) {
+      const onAvenue = r() < 0.7
+      const x = onAvenue ? (r() < 0.5 ? -1 : 1) * (7 + r() * 2.5) : -56 + r() * 112
+      const z = onAvenue ? -90 + r() * 170 : (r() < 0.5 ? -1 : 1) * (6.5 + r() * 3)
+      const sc = 0.4 + r() * 1.6
+      q.setFromEuler(e.set(r() * 3, r() * 3, r() * 3))
+      m.compose(new THREE.Vector3(x, 0.05 * sc, z), q, new THREE.Vector3(sc, sc * 0.6, sc))
+      rubble.setMatrixAt(i, m)
+    }
+    for (let i = 0; i < 260; i++) {
+      q.setFromEuler(e.set(-Math.PI / 2 + (r() - 0.5) * 0.3, 0, r() * 6))
+      m.compose(new THREE.Vector3(-12 + r() * 24, 0.03, -92 + r() * 175), q, new THREE.Vector3(1, 1, 1))
+      paper.setMatrixAt(i, m)
+    }
+    rubble.receiveShadow = true; rubble.castShadow = true
+    this.scene.add(rubble, paper)
+    // ground fog drifting through the street
+    for (let i = 0; i < 18; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, color: 0x8a94a6, transparent: true, depthWrite: false, opacity: 0.22 }))
+      s.position.set((r() - 0.5) * 20, 0.9, -85 + r() * 160)
+      s.scale.set(9 + r() * 6, 3 + r() * 2, 1)
+      s.userData.vx = 0.2 + r() * 0.4
+      this.scene.add(s)
+      this.groundFog.push(s)
+    }
+    // smoke columns over the city
+    const cols: [number, number][] = [[-70, -60], [65, 30], [40, -110], [-50, 100], [90, -40]]
+    for (const [x, z] of cols) {
+      for (let i = 0; i < 5; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, color: 0x2a2624, transparent: true, depthWrite: false, opacity: 0.85, fog: false }))
+        s.position.set(x + i * 3, 25 + i * 14, z + i * 2)
+        s.scale.setScalar(18 + i * 9)
+        s.userData.column = i
+        this.scene.add(s)
+        this.groundFog.push(s)
+      }
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.burstTex, color: 0xff6a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.8 }))
+      glow.position.set(x, 12, z); glow.scale.setScalar(26)
+      this.scene.add(glow)
+    }
+  }
+
+  /** Blow a fuel drum: returns its position, or null if it was already gone. */
+  explode(i: number) {
+    const ex = this.explosives[i]
+    if (!ex.alive) return null
+    ex.alive = false
+    ex.obj.visible = false
+    const ci = this.circles.indexOf(ex.circle)
+    if (ci >= 0) this.circles.splice(ci, 1)
+    // flipbook fireball
+    const tex = this.explosionTex.clone()
+    tex.repeat.set(1 / 6, 1 / 6)
+    tex.needsUpdate = true
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
+    s.position.copy(ex.pos).add(new THREE.Vector3(0, 1.4, 0))
+    s.scale.setScalar(6.5)
+    s.userData.flip = 0
+    this.scene.add(s)
+    const light = new THREE.PointLight(0xffa040, 120, 26, 1.6)
+    light.position.copy(s.position)
+    this.scene.add(light)
+    this.blasts.push({ s, light, t: 0 })
+    this.fire(ex.pos.x, ex.pos.z, 0.1, 0.7, false)
+    return ex.pos
+  }
+  blasts: { s: THREE.Sprite; light: THREE.PointLight; t: number }[] = []
 
   private ashParticles() {
     const n = 1400
@@ -548,6 +800,8 @@ export class World {
           const sc = (1 + ph * 4) * size
           s.scale.set(sc, sc, 1)
           s.material.opacity = 0.55 * (1 - ph) * Math.min(1, ph * 6)
+        } else if (s.userData.flare) {
+          s.scale.setScalar(0.8 + Math.random() * 0.35)
         } else {
           const ph = s.userData.phase + t * 9
           s.scale.set((1 + 0.18 * Math.sin(ph)) * size, (1.8 + 0.4 * Math.sin(ph * 1.3)) * size, 1)
@@ -555,6 +809,35 @@ export class World {
           s.material.rotation = Math.sin(ph * 0.5) * 0.15
         }
       }
+    }
+    for (const f of this.flashers) {
+      const on = Math.floor((t + f.phase) * 4) % 2 === 0
+      f.light.color.setHex(on ? 0xff2020 : 0x2050ff)
+      f.light.intensity = 10 + Math.abs(Math.sin((t + f.phase) * 12.5)) * 18
+      ;(f.bars[0].material as THREE.MeshStandardMaterial).emissiveIntensity = on ? 5 : 0.3
+      ;(f.bars[1].material as THREE.MeshStandardMaterial).emissiveIntensity = on ? 0.3 : 5
+    }
+    for (const l of this.lamps) {
+      if (!l.flicker) continue
+      const dead = Math.sin(t * 13 + l.base) > 0.86 || Math.random() < 0.02
+      if (l.light) l.light.intensity = dead ? 0 : l.base
+      ;(l.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = dead ? 0.1 : 3
+    }
+    for (const n of this.neon) { const on = !n.flicker || Math.sin(t * 9 + n.mat.id) > -0.6 || Math.random() < 0.5; n.mat.opacity = on ? 0.45 : 0.05 }
+    for (const s of this.groundFog) {
+      if (s.userData.column !== undefined) { s.material.rotation = Math.sin(t * 0.05 + s.userData.column) * 0.4; continue }
+      s.position.x += s.userData.vx * dt
+      if (s.position.x > 14) s.position.x = -14
+    }
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i]
+      b.t += dt
+      const frame = Math.min(35, Math.floor(b.t * 30))
+      const map = b.s.material.map!
+      map.offset.set((frame % 6) / 6, 1 - (Math.floor(frame / 6) + 1) / 6)
+      b.s.scale.setScalar(6.5 + b.t * 3)
+      b.light.intensity = Math.max(0, 120 * (1 - b.t * 2.5))
+      if (b.t > 1.25) { b.s.removeFromParent(); b.light.removeFromParent(); b.s.material.dispose(); this.blasts.splice(i, 1) }
     }
     // ash drifts around the focus point
     const arr = this.ash.geometry.attributes.position.array as Float32Array
