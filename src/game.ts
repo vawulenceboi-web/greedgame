@@ -11,6 +11,7 @@ import { World, POINTS } from './world'
 import { loadGLB } from './assets'
 import type { UI } from './ui'
 import { Viewmodel } from './viewmodel'
+import { save, type Checkpoint, type RunSave } from './save'
 
 export type Phase = 'boot' | 'title' | 'story' | 'select' | 'street' | 'hack' | 'loot' | 'escape' | 'choice' | 'showdown' | 'dead' | 'ending'
 
@@ -47,7 +48,7 @@ export class Game {
   hostileAccuracy = 1
   timeScale = 1
   slowmoT = 0
-  hackSpot = new THREE.Vector3(1.9, 0, -81.0)
+  hackSpot = new THREE.Vector3(1.4, 0, -77.0)
   hacker: CrewMate | null = null
   hackProgress = 0
   hackTime = 45
@@ -91,6 +92,8 @@ export class Game {
   private _q = new THREE.Quaternion()
   private flash!: THREE.SpotLight
   firstFrame: (() => void) | null = null
+  killedByCrew = false
+  sensitivity = 1
   debugCounts() {
     const c: Record<string, number> = {}
     this.world.scene.traverseVisible((o) => { const k = (o as any).isSprite ? 'sprite' : (o as any).isSkinnedMesh ? 'skinned' : (o as any).isInstancedMesh ? 'inst' : (o as any).isMesh ? 'mesh' : (o as any).isLight ? 'light' : ''; if (k) c[k] = (c[k] ?? 0) + 1 })
@@ -138,7 +141,7 @@ export class Game {
     await this.vm.load()
     const [player] = await Promise.all([
       Actor.create('m_soldier', 'player', {}, 'ak47'),
-      this.horde.create({ walker: 14, brute: 3, turned: 9 }),
+      this.horde.create({ walker: 16, brute: 3, turned: 9 }),
       Promise.all(CREW.map(async (def) => { const a = await Actor.create(def.model, 'crew', {}, def.gun); this.candidates.push({ def, a }) })),
       loadGLB('props/duffel.glb').then((d) => { this.duffel = d.clone(true) }),
     ])
@@ -306,8 +309,8 @@ export class Game {
     // the street: sleepers along the avenue, and more on the way
     const sleepers: [number, number][] = [[-3, 46], [4, 38], [-6, 30], [2, 14], [6, 8], [-4, -4], [0, -18], [5, -26], [-6, -36], [2, -44], [-3, -54], [6, -62], [-2, -70]]
     for (const [x, z] of sleepers) this.horde.spawn(x, z, 'idle')
-    this.horde.target = 16
-    this.horde.spawnT = 8
+    this.horde.target = 18
+    this.horde.spawnT = 6
     this.phase = 'street'
     this.stats = { kills: 0, headshots: 0, shots: 0, hits: 0, time: 0, lost: 0, revives: 0 }
     this.mag = this.gun.mag; this.reserve = 180
@@ -317,6 +320,52 @@ export class Game {
     this.input.lock()
     this.ui.objective('Reach the Reserve Vault')
     this.ui.toast('Click to aim the camera · WASD move · Shift sprint · RMB aim · LMB fire · R reload · E use', '#d8c9a0', 7)
+    this.checkpoint('street')
+  }
+
+  /** Save the run here (this browser only). */
+  checkpoint(cp: Checkpoint) {
+    const r: RunSave = {
+      v: 1, checkpoint: cp,
+      crew: this.crew.map((c) => ({ id: c.def.id, hp: Math.max(0, c.a.hp), loyalty: c.loyalty, state: c.state })),
+      player: { hp: Math.max(1, this.player.hp), mag: this.mag, reserve: this.reserve },
+      bag: this.bag, bagStart: this.bagStart, stats: { ...this.stats },
+      pickups: this.pickups.map((k) => k.taken), drums: this.world.explosives.map((e) => e.alive), savedAt: Date.now(),
+    }
+    save.saveRun(r)
+    if (cp !== 'street') this.ui.toast('Checkpoint saved', '#9ad0a0', 2)
+  }
+
+  /** Pick up a saved run where it was left. */
+  continueRun(r: RunSave) {
+    this.selected = r.crew.map((c) => c.id)
+    this.beginMission()
+    const p = this.player
+    this.stats = { ...r.stats }
+    p.hp = r.player.hp; this.mag = r.player.mag; this.reserve = r.player.reserve
+    r.pickups.forEach((t, i) => { const k = this.pickups[i]; if (t && k) { k.taken = true; k.mesh.visible = false } })
+    r.drums.forEach((alive, i) => { const ex = this.world.explosives[i]; if (ex && !alive) { ex.alive = false; ex.obj.visible = false; const ci = this.world.circles.indexOf(ex.circle); if (ci >= 0) this.world.circles.splice(ci, 1) } })
+    for (const s of r.crew) {
+      const c = this.crew.find((m) => m.def.id === s.id)
+      if (!c) continue
+      c.loyalty = s.loyalty
+      c.a.hp = Math.max(1, s.hp)
+      if (s.state === 'dead' || s.state === 'gone') { c.state = s.state as 'dead' | 'gone'; c.a.alive = false; c.a.root.visible = false }
+    }
+    if (r.checkpoint !== 'street') {
+      this.horde.clearAround(p.position, 400)
+      this.world.vaultOpen = 1
+      this.world.doorsStarted = true
+      for (const a of this.world.bunkerDoors) if (/Blast_Doors|Garage_Door/i.test(a.getClip().name)) { a.paused = false; a.time = a.getClip().duration }
+      const i = this.world.boxes.indexOf(this.world.bunkerDoorBox); if (i >= 0) this.world.boxes.splice(i, 1)
+      p.position.set(0, 0, -70); p.yaw = this.camYaw = Math.PI
+      this.crew.forEach((m, i) => m.a.position.set(-2 + i * 2, 0, -67.5))
+      this.phase = 'loot'
+      this.horde.target = 6
+      this.ui.objective('Take the money')
+      if (r.checkpoint === 'escape') { p.position.set(0, 0, -74); this.takeMoney({ bag: r.bag, bagStart: r.bagStart }) }
+    }
+    this.ui.toast(`Checkpoint loaded: ${r.checkpoint === 'street' ? 'the street' : r.checkpoint === 'loot' ? 'the open vault' : 'the escape'}`, '#9ad0a0', 3)
   }
 
   objectivePos(): THREE.Vector3 | null {
@@ -336,7 +385,7 @@ export class Game {
     else this.ui.toast('No hacker in the crew. Stay at the panel and crack it yourself.', '#d8c9a0', 5)
     const lead = this.crew.find((c) => c.def.perk === 'leader' && c.standing)
     if (lead) setTimeout(() => lead.bark(this, 'vault'), 2600)
-    this.horde.target = 22
+    this.horde.target = 25
     this.dangerBoost = 0.6
     this.horde.spawnT = 2
     this.audio.setMusic('action')
@@ -355,17 +404,21 @@ export class Game {
     this.horde.spawnT = 8
     this.ui.objective('Take the money')
     this.audio.setTension(0.4)
+    this.ui.stamp('MISSION COMPLETE', 'The vault is open', 'gold')
+    this.audio.play('stamp', { volume: 1 })
+    this.checkpoint('loot')
     setTimeout(() => {
-      const img = this.snap(new THREE.Vector3(-1.2, 1.4, -83.2), new THREE.Vector3(0.2, 0.7, -87.5))
+      const img = this.snap(new THREE.Vector3(-1.4, 1.5, -82.5), new THREE.Vector3(0.2, 0.6, -88))
       this.ui.flashPanel(img, 'THE MONEY.', 'One hundred thousand dollars. Nobody says a word.')
       this.audio.ui('page')
     }, 1800)
   }
 
-  private takeMoney() {
+  private takeMoney(restore?: { bag: number; bagStart: number }) {
     this.carrying = true
     const banker = this.crew.find((c) => c.def.perk === 'banker' && c.standing)
     this.bag = this.bagStart = 100000 + (banker ? 20000 : 0)
+    if (restore) { this.bag = restore.bag; this.bagStart = restore.bagStart }
     this.world.money.visible = false
     this.audio.play('bag_zip', { volume: 0.9 })
     this.audio.ui('cash')
@@ -377,11 +430,11 @@ export class Game {
       this.duffel.rotation.set(0, Math.PI / 2, Math.PI / 2)
       this.fitDuffel()
     }
-    if (banker) this.ui.toast('VIVIAN knew about the second safe: +$20,000', '#e7c86e', 4)
+    if (banker && !restore) this.ui.toast('VIVIAN knew about the second safe: +$20,000', '#e7c86e', 4)
     const greedy = this.crew.filter((c) => c.standing).sort((a, b) => b.def.greed - a.def.greed)[0]
     if (greedy) greedy.bark(this, 'money')
     this.phase = 'escape'
-    this.horde.target = 26
+    this.horde.target = 28
     this.dangerBoost = 1
     this.horde.spawnT = 1.5
     for (let i = 0; i < 6; i++) this.horde.spawnOffscreen('runner')
@@ -390,6 +443,7 @@ export class Game {
     this.audio.play('alarm', { volume: 0.4, duration: 8 })
     this.ui.objective('Get the money to the van (west lot)')
     this.ui.toast('Every bite tears the bag. Keep them off you.', '#e0c060', 5)
+    if (!restore) this.checkpoint('escape')
   }
 
   private fitDuffel() {
@@ -414,6 +468,8 @@ export class Game {
     this.audio.footsteps('')
     this.fpsActive = false
     this.player.root.visible = true
+    this.ui.stamp('ESCAPED', 'You made it to the van', 'gold')
+    this.audio.play('stamp', { volume: 1 })
     if (!standing.length) { this.ending('lonewolf'); return }
     this.phase = 'choice'
     this.audio.setMusic('tension')
@@ -497,6 +553,26 @@ export class Game {
       if (!standingLoyal.length) take = this.bag
     }
     if (id === 'blood' || id === 'lonewolf') take = this.bag
+    // the ledger: every gain and loss on the way out
+    const rows: { label: string; amount: number }[] = []
+    if (this.bagStart > 0) {
+      rows.push({ label: 'Found in the vault', amount: 100000 })
+      if (this.bagStart > 100000) rows.push({ label: "Vivian's second safe", amount: this.bagStart - 100000 })
+      if (this.stats.lost > 0) rows.push({ label: 'Torn out of the bag by bites', amount: -this.stats.lost })
+      const dead = id === 'overrun' || id === 'greedkills' || id === 'betrayed'
+      if (dead) rows.push({ label: 'Left in the street with your body', amount: -this.bag })
+      else if (id === 'together' || id === 'honor') rows.push({ label: `Crew's half (${standingLoyal.length} way${standingLoyal.length > 1 ? 's' : ''})`, amount: -(this.bag - take) })
+      else if (id === 'knife') { if (this.bag - take > 0) rows.push({ label: "Loyal crew's share", amount: -(this.bag - take) }); rows.push({ label: "Traitors' cut, now yours", amount: 0 }) }
+      else rows.push({ label: 'Nobody left to pay', amount: 0 })
+    }
+    const deathEnd = id === 'overrun' || id === 'greedkills' || id === 'betrayed'
+    const profile = save.updateProfile((pr) => {
+      pr.runs++; pr.kills += this.stats.kills; pr.headshots += this.stats.headshots; pr.taken += take
+      pr.best = Math.max(pr.best, take)
+      if (!pr.endings.includes(id)) pr.endings.push(id)
+      if (deathEnd) pr.deaths++
+    })
+    if (!deathEnd) save.clearRun()
     this.phase = 'ending'
     this.fpsActive = false
     this.player.root.visible = this.player.alive || true
@@ -511,7 +587,7 @@ export class Game {
     const eye = id === 'overrun' ? this.player.position.clone().add(new THREE.Vector3(2.5, 2.2, 2.5)) : new THREE.Vector3(POINTS.van.x + 9, 1.6, POINTS.van.z + 5)
     const at = id === 'overrun' ? this.player.position.clone().add(new THREE.Vector3(0, 0.4, 0)) : new THREE.Vector3(POINTS.van.x + 2, 1, POINTS.van.z)
     const img = this.snap(eye, at, e.tone === 'red' ? 0.35 : 0)
-    this.ui.ending(e, take, this.bag, this.stats, img, standingLoyal.length)
+    this.ui.ending(e, take, this.stats, img, standingLoyal.length, rows, profile, deathEnd && !!save.run())
     this.audio.voice(`end_${e.id}`)
     this.cinematic = (t) => {
       this.camera.position.lerpVectors(eye, at, Math.min(0.4, t * 0.02))
@@ -567,6 +643,7 @@ export class Game {
       if (!this.player.alive) return
       this.player.hp -= dmg
       this.player.hitFlash = 1
+      this.killedByCrew = this.player.hp <= 0
       this.ui.damage(from.position)
       this.shake = 0.25
       this.audio.impact(this.player.position, true)
@@ -590,6 +667,7 @@ export class Game {
 
   onCrewDied(c: CrewMate) {
     this.ui.toast(`${c.def.name} is dead`, '#9a9a9a', 3)
+    if (this.phase !== 'showdown' && c.traitor) for (const o of this.crew) if (o !== c && o.standing) o.setLoyalty(this, -12, `you killed ${c.def.name}`)
     if (this.phase === 'showdown') {
       const hostiles = this.crew.filter((o) => o.traitor && o.standing)
       if (!hostiles.length) setTimeout(() => this.ending(this.mode === 'blood' ? 'blood' : 'knife'), 3400)
@@ -609,6 +687,8 @@ export class Game {
     p.stanceYaw = 0
     p.aimPitch = 0
     p.play('dying', 0.15, { once: true })
+    this.ui.stamp('ELIMINATED', this.killedByCrew ? 'Shot by your own crew' : 'The dead got you', 'red')
+    this.audio.play('stamp', { volume: 1 })
     p.root.visible = true
     this.fpsActive = false
     this.phase = 'dead'
@@ -634,7 +714,7 @@ export class Game {
       const p = this.player.position
       this.camera.position.lerp(this._v.set(p.x + 1.5, 4 + this.deadT * 0.6, p.z + 2.5), real * 1.5)
       this.camera.lookAt(p.x, 0.5, p.z)
-      if (this.deadT > 3) this.ending(this.phase === 'dead' && this.mode === 'blood' ? 'greedkills' : this.mode === 'knife' ? 'betrayed' : 'overrun')
+      if (this.deadT > 3.5) this.ending(this.mode === 'blood' ? 'greedkills' : this.mode === 'knife' || this.killedByCrew ? 'betrayed' : 'overrun')
     }
     for (const c of this.crew) if (this.phase !== 'title' && this.phase !== 'select') c.update(dt, this)
     if (this.phase === 'choice' || this.phase === 'ending') {
@@ -698,8 +778,8 @@ export class Game {
     const inp = this.input
     if (!p.alive) return
     // look
-    this.camYaw -= inp.mouseDX * inp.sensitivity * (this.aimBlend > 0.5 ? 0.6 : 1)
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch - inp.mouseDY * inp.sensitivity * (this.aimBlend > 0.5 ? 0.6 : 1), -0.75, 0.55)
+    this.camYaw -= inp.mouseDX * inp.sensitivity * this.sensitivity * (this.aimBlend > 0.5 ? 0.6 : 1)
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch - inp.mouseDY * inp.sensitivity * this.sensitivity * (this.aimBlend > 0.5 ? 0.6 : 1), -0.75, 0.55)
     if (inp.down('ArrowLeft')) this.camYaw += real * 2.2
     if (inp.down('ArrowRight')) this.camYaw -= real * 2.2
     // recoil recovers
@@ -785,10 +865,39 @@ export class Game {
     }
     this.vm.update(real, { moving, sprint, aiming, lookDX: inp.mouseDX, lookDY: inp.mouseDY })
     this.updateCamera(real, moving ? (sprint ? 12 : 8) : 0)
+    this.aimAtCrew(real, aiming)
     // the weapon light rides under the barrel
     this.flash.position.copy(this._v.set(0.12, -0.12, -0.3).applyMatrix4(this.camera.matrixWorld))
     this.flash.target.position.copy(this._w.set(0.02, -0.03, -10).applyMatrix4(this.camera.matrixWorld))
     this.flash.intensity = 26
+  }
+
+  /** Point a gun at a crewmate and they notice. Keep it there and they answer in kind. */
+  private aimAtCrew(real: number, aiming: boolean) {
+    if (this.phase === 'showdown') return
+    let held: CrewMate | null = null
+    if (aiming) {
+      const o = this.camera.position, d = this.camera.getWorldDirection(new THREE.Vector3())
+      const wall = this.world.raycast(o, d, 30) ?? 30
+      let best = Infinity
+      for (const c of this.crew) {
+        if (!c.standing || c.state === 'hostile') continue
+        const h = c.a.rayHit(o, d, Math.min(30, wall))
+        if (h && h.t < best) { best = h.t; held = c }
+      }
+    }
+    for (const c of this.crew) {
+      if (c === held) c.aimedT += real
+      else c.aimedT = Math.max(0, c.aimedT - real * 1.5)
+      c.warnCool -= real
+      if (c !== held || !c.standing || c.state === 'hostile') continue
+      if (c.aimedT > 0.45 && c.warnCool <= 0) {
+        c.warnCool = 8
+        c.bark(this, 'warn')
+        c.setLoyalty(this, -4, 'you pointed a gun at them')
+      }
+      if (c.aimedT > 1.7) c.standoff(this)
+    }
   }
 
   private updateCamera(real: number, bobRate: number) {

@@ -43,7 +43,7 @@ export async function debugView(shot: string) {
   const shots: Record<string, [number[], number[]]> = {
     chars: [[0, 1.6, 65], [0, 1.0, 60]],
     street: [[0, 2, 78], [0, 1, 40]],
-    bunker: [[6, 3, -62], [0, 2, -82]],
+    bunker: [[7, 2.5, -64], [0, 2.5, -80]], inside: [[0, 1.7, -79.5], [0, 1, -88]],
     aerial: [[0, 230, 30], [0, 0, -5]],
     van: [[-30, 3, 6], [-49, 1, 0]],
   }

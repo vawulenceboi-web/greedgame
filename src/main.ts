@@ -57,8 +57,12 @@ async function boot() {
     ui.doneLoading()
     started.then(() => og.ready())
   }
+  ui.applySettings()
   game.start()
-  ui.title()
+  let auto = false
+  try { auto = sessionStorage.getItem('greed.autocontinue') === '1'; sessionStorage.removeItem('greed.autocontinue') } catch { /* */ }
+  if (auto) ui.continueRun()
+  else ui.title()
   if (q.has('skip')) { ui.select() }
 }
 

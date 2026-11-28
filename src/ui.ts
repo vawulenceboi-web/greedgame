@@ -7,10 +7,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 
-function loadEndings(): string[] { try { return JSON.parse(localStorage.getItem('greed.endings') || '[]') } catch { return [] } }
-function saveEnding(id: string) { try { const s = new Set(loadEndings()); s.add(id); localStorage.setItem('greed.endings', JSON.stringify([...s])) } catch { /* private mode */ } }
-function loadBest(): number { try { return +(localStorage.getItem('greed.best') || 0) } catch { return 0 } }
-function saveBest(n: number) { try { if (n > loadBest()) localStorage.setItem('greed.best', String(n)) } catch { /* */ } }
+import { save, type Profile } from './save'
 
 export class UI {
   root: HTMLElement
@@ -58,23 +55,28 @@ export class UI {
   doneLoading() { $('#loading')?.classList.add('gone'); setTimeout(() => $('#loading')?.remove(), 900) }
 
   title() {
-    const ends = loadEndings()
-    const best = loadBest()
+    const pr = save.profile()
+    const run = save.run()
     const s = this.screen(`
       <div class="title-wrap">
         <div class="cover-tag">ISSUE #1 · BLACKWATER CITY</div>
         <h1 class="logo">GREED<small>THE LAST FORTUNE</small></h1>
         <p class="tagline">Zombies took the city. <b>$100,000</b> waits in a bunker.<br/>Pick three. Escape. <em>Split it… or keep it all.</em></p>
         <div class="menu">
-          <button class="btn big" data-a="play">PLAY</button>
+          ${run ? `<button class="btn big" data-a="continue">CONTINUE</button>` : ''}
+          <button class="btn ${run ? '' : 'big'}" data-a="play">${run ? 'NEW GAME' : 'PLAY'}</button>
           <button class="btn" data-a="how">HOW TO PLAY</button>
+          <button class="btn" data-a="settings">SETTINGS</button>
           <button class="btn" data-a="credits">CREDITS</button>
         </div>
-        <div class="meta"><span>ENDINGS FOUND <b>${ends.length}/${Object.keys(ENDINGS).length}</b></span>${best ? `<span>BEST TAKE <b>${money(best)}</b></span>` : ''}<span>NO SIGN-UP · JUST PLAY</span></div>
+        ${run ? `<div class="save-note">Saved run: ${run.checkpoint === 'street' ? 'the street' : run.checkpoint === 'loot' ? 'vault open' : 'escaping with ' + money(run.bag)} · crew ${run.crew.map((c) => esc(CREW.find((d) => d.id === c.id)?.name ?? c.id)).join(', ')}</div>` : ''}
+        <div class="meta"><span>ENDINGS FOUND <b>${pr.endings.length}/${Object.keys(ENDINGS).length}</b></span>${pr.best ? `<span>BEST TAKE <b>${money(pr.best)}</b></span>` : ''}${pr.runs ? `<span>RUNS <b>${pr.runs}</b></span><span>KILLS <b>${pr.kills}</b></span>` : ''}<span>NO SIGN-UP · SAVES IN THIS BROWSER</span></div>
         <div id="board" class="board hide"></div>
       </div>`, 'title')
-    s.querySelector('[data-a=play]')!.addEventListener('click', () => this.story())
+    s.querySelector('[data-a=play]')!.addEventListener('click', () => { save.clearRun(); this.story() })
+    s.querySelector('[data-a=continue]')?.addEventListener('click', () => this.continueRun())
     s.querySelector('[data-a=how]')!.addEventListener('click', () => this.how())
+    s.querySelector('[data-a=settings]')!.addEventListener('click', () => this.settings(() => this.title()))
     s.querySelector('[data-a=credits]')!.addEventListener('click', () => this.credits())
     this.onTopScores?.().then((rows) => {
       if (!rows || !rows.length) return
@@ -83,6 +85,47 @@ export class UI {
       b.classList.remove('hide')
     }).catch(() => {})
   }
+
+  continueRun() {
+    const run = save.run()
+    if (!run) return this.title()
+    this.g.audio.resume()
+    this.g.showSelect()
+    this.screen('', 'play')
+    this.g.continueRun(run)
+    this.buildHud()
+  }
+
+  settings(back: () => void, inPause = false) {
+    const st = save.settings()
+    const html = `
+      <div class="panel-card settings">
+        <h2>SETTINGS</h2>
+        <label>Master volume <input type="range" min="0" max="1" step="0.05" id="s-vol" value="${st.volume}"></label>
+        <label>Music <input type="range" min="0" max="1" step="0.05" id="s-mus" value="${st.music}"></label>
+        <label>Mouse sensitivity <input type="range" min="0.3" max="2.5" step="0.05" id="s-sens" value="${st.sensitivity}"></label>
+        <label class="check"><input type="checkbox" id="s-sub" ${st.subtitles ? 'checked' : ''}> Subtitles</label>
+        <p class="hint">Saved in this browser.</p>
+        <button class="btn" data-a="back">BACK</button>
+      </div>`
+    const host = inPause ? document.getElementById('pause')! : this.screen(html, 'modal')
+    if (inPause) host.innerHTML = html
+    const apply = () => {
+      const next = { volume: +($('#s-vol', host) as HTMLInputElement).value, music: +($('#s-mus', host) as HTMLInputElement).value, sensitivity: +($('#s-sens', host) as HTMLInputElement).value, subtitles: ($('#s-sub', host) as HTMLInputElement).checked }
+      save.saveSettings(next)
+      this.applySettings()
+    }
+    host.querySelectorAll('input').forEach((i) => i.addEventListener('input', apply))
+    host.querySelector('[data-a=back]')!.addEventListener('click', back)
+  }
+
+  applySettings() {
+    const st = save.settings()
+    this.g.audio.setLevels(st.volume, st.music)
+    this.g.sensitivity = st.sensitivity
+    this.subsOn = st.subtitles
+  }
+  subsOn = true
 
   how() {
     const s = this.screen(`
@@ -119,7 +162,8 @@ export class UI {
           <li><b>Guns</b>: AK-47 by Vlasov Daniil, MP5 by José Luis Ruiz, Remington 870 by Jamie McFarlane (CC BY 4.0).</li>
           <li><b>Vehicles</b>: arcoma330, Alvin.Woodly, Armored Wave, Merc_TV, tonielpro520, Polyowlstudios (CC BY 4.0).</li>
           <li><b>Buildings</b>: rajibkc, Robal, aitortilla01 (CC BY 4.0), abhayexe.</li>
-          <li><b>Props & textures</b>: Poly Haven (CC0), CommonSpence (vault, CC BY), AMINE (duffel, CC BY).</li>
+          <li><b>Bunker</b>: TampaJoey · <b>Cash pile</b>: 3D Crackhouse · <b>Abandoned sedans</b>: Rashad Ibrahimli (Sketchfab, CC BY 4.0).</li>
+          <li><b>Props & textures</b>: Poly Haven (CC0), AMINE (duffel, CC BY). <b>Fire & smoke</b>: hg8d, dennish2010 (CC BY).</li>
           <li>Built with three.js.</li>
         </ul>
         <button class="btn" data-a="back">BACK</button>
@@ -332,9 +376,20 @@ export class UI {
   }
 
   subtitle(name: string, color: string, text: string) {
+    if (!this.subsOn) return
     this.subEl.innerHTML = `<b style="color:${color}">${esc(name)}</b> ${esc(text)}`
     this.subEl.classList.remove('hide')
     this.subT = performance.now() + 2600 + text.length * 45
+  }
+
+  /** A rubber-stamp banner across the screen: MISSION COMPLETE, ESCAPED, ELIMINATED. */
+  stamp(title: string, sub: string, tone: 'gold' | 'red') {
+    const el = document.createElement('div')
+    el.className = `stamp tone-${tone}`
+    el.innerHTML = `<div class="st-box"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`
+    this.root.appendChild(el)
+    setTimeout(() => el.classList.add('out'), 2600)
+    setTimeout(() => el.remove(), 3300)
   }
 
   flashPanel(img: string, title: string, text: string) {
@@ -373,40 +428,74 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- ending page
-  ending(e: Ending, take: number, bag: number, st: Game['stats'], img: string, survivors: number) {
-    saveEnding(e.id)
-    saveBest(take)
-    const found = loadEndings()
+  ending(e: Ending, take: number, st: Game['stats'], img: string, survivors: number, rows: { label: string; amount: number }[], pr: Profile, canRetry: boolean) {
+    const found = pr.endings
     const acc = st.shots ? Math.round(st.hits / st.shots * 100) : 0
     const mm = Math.floor(st.time / 60), ss = Math.floor(st.time % 60)
     const s = this.screen(`
       <div class="ending-wrap tone-${e.tone}">
         <div class="end-panel" style="background-image:url(${img})"><div class="caption">${esc(e.text)}</div></div>
         <div class="end-side">
-          <div class="cover-tag">ENDING ${found.indexOf(e.id) + 1 || ''} · ${found.length}/${Object.keys(ENDINGS).length} FOUND</div>
+          <div class="cover-tag">ENDING ${found.indexOf(e.id) + 1} · ${found.length}/${Object.keys(ENDINGS).length} FOUND</div>
           <h2>${esc(e.title)}</h2>
-          <div class="take"><label>YOUR TAKE</label><b>${money(take)}</b>${bag && take < bag && take > 0 ? `<small>of ${money(bag)} carried out</small>` : ''}</div>
+          <div class="ledger">${rows.map((r, i) => `<div class="lr" data-i="${i}"><span>${esc(r.label)}</span><b class="${r.amount < 0 ? 'neg' : r.amount > 0 ? 'pos' : ''}">${r.amount === 0 ? '—' : (r.amount < 0 ? '−' : '+') + money(Math.abs(r.amount))}</b></div>`).join('')}</div>
+          <div class="take"><label>YOUR TAKE</label><b id="take-n">$0</b></div>
           <div class="stats">
             <div><b>${st.kills}</b><span>kills</span></div><div><b>${st.headshots}</b><span>headshots</span></div>
             <div><b>${acc}%</b><span>accuracy</span></div><div><b>${mm}:${String(ss).padStart(2, '0')}</b><span>time</span></div>
-            <div><b>${money(st.lost)}</b><span>lost to bites</span></div><div><b>${survivors}</b><span>crew alive</span></div>
+            <div><b>${st.revives}</b><span>revives</span></div><div><b>${survivors}</b><span>crew alive</span></div>
           </div>
-          <div id="rank" class="rank"></div>
+          <div id="rank" class="rank">${pr.best ? `Best take in this browser: ${money(pr.best)}` : ''}</div>
           <div class="end-list">${Object.values(ENDINGS).map((x) => `<span class="${found.includes(x.id) ? 'got' : ''}">${found.includes(x.id) ? esc(x.title) : '? ? ?'}</span>`).join('')}</div>
-          <div class="menu"><button class="btn big" data-a="again">PLAY AGAIN</button></div>
+          <div class="menu">${canRetry ? '<button class="btn big" data-a="retry">RETRY FROM CHECKPOINT</button>' : ''}<button class="btn ${canRetry ? '' : 'big'}" data-a="again">${canRetry ? 'NEW GAME' : 'PLAY AGAIN'}</button></div>
         </div>
       </div>`, 'ending')
-    s.querySelector('[data-a=again]')!.addEventListener('click', () => location.reload())
-    if (take > 0) this.onSubmitScore?.(take, e.id).then((r) => { if (r && r.rank) $('#rank').textContent = r.rank }).catch(() => {})
+    s.querySelector('[data-a=again]')!.addEventListener('click', () => { save.clearRun(); location.reload() })
+    s.querySelector('[data-a=retry]')?.addEventListener('click', () => { try { sessionStorage.setItem('greed.autocontinue', '1') } catch { /* */ } location.reload() })
+    // count the money in, line by line
+    const lines = [...s.querySelectorAll<HTMLElement>('.lr')]
+    let running = 0
+    const takeEl = $('#take-n', s)
+    const countTo = (target: number, ms: number) => new Promise<void>((res) => {
+      const from = running, t0 = performance.now()
+      let lastTick = 0
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / ms)
+        running = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 3)))
+        takeEl.textContent = money(Math.max(0, running))
+        if (now - lastTick > 70 && k < 1) { lastTick = now; this.g.audio.play('coin', { volume: 0.35, rate: target < from ? 0.8 : 1 + k * 0.4 }) }
+        if (k < 1) requestAnimationFrame(step); else res()
+      }
+      requestAnimationFrame(step)
+    })
+    ;(async () => {
+      await new Promise((r) => setTimeout(r, 900))
+      for (const [i, el] of lines.entries()) {
+        el.classList.add('on')
+        const amt = rows[i].amount
+        if (amt !== 0) { if (amt > 0) this.g.audio.play('cash_count', { volume: 0.6 }); await countTo(running + amt, 900 + Math.min(1200, Math.abs(amt) / 80)) }
+        else await new Promise((r) => setTimeout(r, 450))
+      }
+      await countTo(take, 500)
+      takeEl.classList.add('final')
+      this.g.audio.play('stamp', { volume: 1 })
+      if (take > 0) this.g.audio.ui('cash')
+      if (take > 0) this.onSubmitScore?.(take, e.id).then((r) => { if (r && r.rank) $('#rank').textContent = r.rank }).catch(() => {})
+    })()
   }
 
   pause(on: boolean, resume: () => void = () => {}) {
     let el = document.getElementById('pause')
     if (!on) { el?.remove(); return }
     if (el) return
-    this.root.insertAdjacentHTML('beforeend', `<div id="pause"><div class="panel-card"><h2>PAUSED</h2><p>Click to keep running.</p><button class="btn big" id="resume">RESUME</button><button class="btn" id="quit">QUIT TO TITLE</button></div></div>`)
+    this.root.insertAdjacentHTML('beforeend', `<div id="pause"></div>`)
     el = document.getElementById('pause')!
-    $('#resume', el).addEventListener('click', resume)
-    $('#quit', el).addEventListener('click', () => location.reload())
+    const menu = () => {
+      el!.innerHTML = `<div class="panel-card"><h2>PAUSED</h2><p>Your run saves at every checkpoint.</p><button class="btn big" id="resume">RESUME</button><button class="btn" id="psettings">SETTINGS</button><button class="btn" id="quit">QUIT TO TITLE</button></div>`
+      $('#resume', el!).addEventListener('click', resume)
+      $('#psettings', el!).addEventListener('click', () => this.settings(menu, true))
+      $('#quit', el!).addEventListener('click', () => location.reload())
+    }
+    menu()
   }
 }

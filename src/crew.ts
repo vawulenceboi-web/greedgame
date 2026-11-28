@@ -39,6 +39,11 @@ export class CrewMate {
   healT = 12
   kills = 0
   traitor = false
+  aimedT = 0
+  warnCool = 0
+  /** Luck in a standoff: how fast they draw and how true they shoot. */
+  fate = 1
+  hitsFromPlayer = 0
   shots = 0
   reloadT = 0
   quietT = 20
@@ -387,7 +392,7 @@ export class CrewMate {
       const aim = target.chestWorld(new THREE.Vector3())
       const d = aim.distanceTo(muzzle)
       const moving = target === p ? Math.min(1, p.speedNow / 4) : 0
-      const hit = g.world.lineOfSight(muzzle, aim) && Math.random() < (0.34 * this.def.skill + 0.12) * (1 - d / 60) * (1 - moving * 0.45) * g.hostileAccuracy
+      const hit = g.world.lineOfSight(muzzle, aim) && Math.random() < (0.34 * this.def.skill + 0.12) * this.fate * (1 - d / 60) * (1 - moving * 0.45) * g.hostileAccuracy
       const end = hit ? aim : aim.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.4) * 1.2, (Math.random() - 0.5) * 2))
       g.fx.muzzle(muzzle, 0.9); g.fx.tracer(muzzle, end); g.audio.gun(gun.kind, muzzle)
       if (hit) g.shootActor(target, gun.kind === 'shotgun' ? Math.max(8, 40 * (1 - d / 15)) : gun.damage * 0.32, a)
@@ -403,11 +408,29 @@ export class CrewMate {
     }
     a.hp -= amount
     a.hitFlash = 1
-    if (fromPlayer && this.state !== 'hostile') this.setLoyalty(g, -6, '"Watch your fire!"')
+    if (fromPlayer && this.state !== 'hostile') {
+      this.setLoyalty(g, -6, '"Watch your fire!"')
+      if (++this.hitsFromPlayer >= 3 && a.hp > 0) { this.standoff(g); return }
+    }
     if (a.hp <= 0) {
       if (this.state === 'hostile') this.die(g)
       else this.down(g)
     }
+  }
+
+  /** They've had a gun on them long enough: they draw, and fate decides who's faster. */
+  standoff(g: Game) {
+    if (this.state === 'hostile' || !this.standing) return
+    this.state = 'hostile'
+    this.traitor = true
+    this.intent = 'follow'
+    this.fate = 0.55 + Math.random() * 0.9
+    this.fireT = 0.2 + Math.random() * 0.8 / this.fate
+    this.a.maxHp = this.a.hp = Math.max(this.a.hp, 80)
+    this.bark(g, 'betray')
+    g.ui.toast(`${this.def.name} draws on you!`, '#e05a4a', 3)
+    g.slowmoT = Math.max(g.slowmoT, 0.9)
+    g.audio.ui('sting')
   }
 
   down(g: Game) {

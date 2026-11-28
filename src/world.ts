@@ -4,11 +4,12 @@ import { loadGLB, loadTexture } from './assets'
 export interface Box { minX: number; maxX: number; minZ: number; maxZ: number; h: number }
 export interface Circle { x: number; z: number; r: number; h: number }
 
-export const BOUNDS = { minX: -58, maxX: 58, minZ: -96, maxZ: 86 }
+export const BUNKER_Z = -86
+export const BOUNDS = { minX: -58, maxX: 58, minZ: -99, maxZ: 86 }
 export const POINTS = {
   start: new THREE.Vector3(0, 0, 72),
-  bunker: new THREE.Vector3(0, 0, -80.5),
-  vaultInside: new THREE.Vector3(0, 0, -87),
+  bunker: new THREE.Vector3(0, 0, -76.6),
+  vaultInside: new THREE.Vector3(0, 0, -88),
   van: new THREE.Vector3(-49, 0, 0),
   lineup: new THREE.Vector3(0, 0, 60),
 }
@@ -30,7 +31,7 @@ export class World {
   boxes: Box[] = []
   circles: Circle[] = []
   fires: { light: THREE.PointLight; flames: THREE.Sprite[]; base: number; pos: THREE.Vector3 }[] = []
-  vaultPivot = new THREE.Group()
+  doorsStarted = false
   vaultOpen = 0
   money = new THREE.Group()
   van?: THREE.Object3D
@@ -339,7 +340,7 @@ export class World {
     fill(36, 60, 28, 90); fill(-60, -36, 28, 90)
     fill(36, 60, -66, -28); fill(-60, -36, -66, -28)
     fill(32, 62, -100, -66); fill(-62, -32, -100, -66)
-    fill(-20, 20, -104, -96)
+    fill(-20, 20, -110, -99)
     fill(-12, 12, 86, 92)
     fill(58, 64, -14, 14)
   }
@@ -354,98 +355,77 @@ export class World {
   }
 
   private async bunker() {
-    const conc = loadTexture('tex/rough_concrete_diff.jpg', 2)
-    conc.colorSpace = THREE.SRGBColorSpace
-    const concN = loadTexture('tex/rough_concrete_nor_gl.jpg', 2)
-    const wallMat = new THREE.MeshStandardMaterial({ map: conc, normalMap: concN, color: 0x9a958c, roughness: 0.95 })
-    const z0 = -82, w = 16, d = 12, h = 6
-    const wall = (cx: number, cz: number, sx: number, sz: number, sy = h) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), wallMat)
-      m.position.set(cx, sy / 2, cz); m.castShadow = true; m.receiveShadow = true
-      this.scene.add(m)
-      this.boxes.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, h: sy })
-    }
-    const gap = 2.6
-    wall(-(w / 2 + gap / 2) / 2, z0, w / 2 - gap / 2, 0.8) // front left
-    wall((w / 2 + gap / 2) / 2, z0, w / 2 - gap / 2, 0.8)  // front right
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(gap, h - 3.3, 0.8), wallMat)
-    lintel.position.set(0, 3.3 + (h - 3.3) / 2, z0)
-    lintel.castShadow = true
-    this.scene.add(lintel)
-    wall(-w / 2, z0 - d / 2, 0.8, d)
-    wall(w / 2, z0 - d / 2, 0.8, d)
-    wall(0, z0 - d, w + 0.8, 0.8)
-    // roof
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 0.8, d + 2), wallMat)
-    roof.position.set(0, h + 0.4, z0 - d / 2); roof.castShadow = true; roof.receiveShadow = true
-    this.scene.add(roof)
-    // interior: dim emergency light
-    const inner = new THREE.PointLight(0xff3020, 6, 14, 1.6)
-    inner.position.set(0, 4.6, z0 - d / 2)
-    this.scene.add(inner)
-    this.fires.push({ light: inner, flames: [], base: 6, pos: inner.position.clone() })
-    // sign over the door
-    const sign = canvasTex(512, 128, (g) => {
-      g.fillStyle = '#d9c9a0'; g.fillRect(0, 0, 512, 128)
-      g.fillStyle = '#1b1b1b'; g.font = 'bold 64px Impact, sans-serif'; g.textAlign = 'center'; g.fillText('RESERVE VAULT 07', 256, 86)
-      g.strokeStyle = '#7a1f12'; g.lineWidth = 14; g.beginPath(); g.moveTo(20, 110); g.lineTo(490, 20); g.stroke()
+    // "Military Style Building (with animations)" by TampaJoey (CC BY): walk-in, blast doors that open.
+    const src = await loadGLB('bunker/bunker.glb')
+    const b = src
+    b.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (/icosphere/i.test(o.name)) o.visible = false
+      if (m.isMesh) { m.castShadow = true; m.receiveShadow = true }
     })
-    const signM = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.9 }))
-    signM.position.set(0, 4.9, z0 + 0.42)
-    this.scene.add(signM)
-    // hazard stripes on the ground
+    const pivot = new THREE.Group()
+    pivot.add(b)
+    pivot.rotation.y = Math.PI
+    pivot.position.set(0, 0, BUNKER_Z)
+    this.scene.add(pivot)
+    // doors: every take starts at its first key, held closed until the vault is cracked
+    this.bunkerMixer = new THREE.AnimationMixer(b)
+    const clips: THREE.AnimationClip[] = b.userData.animations ?? []
+    for (const clip of clips) {
+      const c = clip.clone()
+      let t0 = Infinity
+      for (const t of c.tracks) t0 = Math.min(t0, t.times[0])
+      for (const t of c.tracks) t.shift(-t0)
+      c.resetDuration()
+      const act = this.bunkerMixer.clipAction(c)
+      act.setLoop(THREE.LoopOnce, 1)
+      act.clampWhenFinished = true
+      if (/Blast_Doors|Garage_Door|Camera/i.test(c.name)) { act.play(); act.paused = !/Camera/i.test(c.name) }
+      if (/Camera/i.test(c.name)) act.setLoop(THREE.LoopPingPong, Infinity)
+      this.bunkerDoors.push(act)
+    }
+    this.bunkerMixer.update(0)
+    // walls (world): the street face is at BUNKER_Z + 7.72, the back at BUNKER_Z - 8.66
+    const front = BUNKER_Z + 7.75, back = BUNKER_Z - 8.7, half = 5.7, gap = 3.5
+    const wall = (minX: number, maxX: number, minZ: number, maxZ: number) => this.boxes.push({ minX, maxX, minZ, maxZ, h: 6 })
+    wall(-half - 0.3, -half, back, front)
+    wall(half, half + 0.3, back, front)
+    wall(-half, half, back - 0.3, back)
+    wall(-half, -gap, front - 0.35, front)
+    wall(gap, half, front - 0.35, front)
+    this.bunkerDoorBox = { minX: -gap, maxX: gap, minZ: front - 0.35, maxZ: front, h: 4 }
+    this.boxes.push(this.bunkerDoorBox)
+    // inside: emergency red and a sick fluorescent hum
+    const inner = new THREE.PointLight(0xff3020, 9, 16, 1.5)
+    inner.position.set(0, 4.4, BUNKER_Z)
+    this.scene.add(inner)
+    this.fires.push({ light: inner, flames: [], base: 9, pos: inner.position.clone() })
+    const tube = new THREE.PointLight(0xd8f0ff, 5, 12, 1.8)
+    tube.position.set(0, 4.6, BUNKER_Z - 4)
+    this.scene.add(tube)
+    // hazard stripes at the door
     const stripes = canvasTex(256, 64, (g) => {
       g.fillStyle = '#d6a21f'; g.fillRect(0, 0, 256, 64)
       g.fillStyle = '#141414'
       for (let x = -64; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 16, 64); g.lineTo(x + 80, 0); g.lineTo(x + 64, 0); g.fill() }
     })
-    const st = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.9 }))
-    st.rotation.x = -Math.PI / 2; st.position.set(0, 0.03, z0 + 1.6)
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.2), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.9 }))
+    st.rotation.x = -Math.PI / 2; st.position.set(0, 0.2, front + 1.6)
     this.scene.add(st)
-
-    // vault door on a hinge
-    const vault = await loadGLB('props/vault.glb')
-    const v = vault.clone(true)
-    this.shade(v)
-    const res = this.place(v, 3.2, 'y', 0, 0, 0)
-    // place() added a pivot to the scene; re-parent under the hinge group
-    const doorPivot = res.pivot
-    doorPivot.removeFromParent()
-    doorPivot.position.set(gap / 2, 0, 0)
-    this.vaultPivot.add(doorPivot)
-    this.vaultPivot.position.set(-gap / 2, 0, z0 + 0.42)
-    this.scene.add(this.vaultPivot)
-    this.bunkerDoorBox = { minX: -gap / 2, maxX: gap / 2, minZ: z0 - 0.4, maxZ: z0 + 0.4, h: 3.3 }
-    this.boxes.push(this.bunkerDoorBox)
-
-    // the money: pallet of bricks of $100 bills
-    const bill = canvasTex(128, 64, (g) => {
-      g.fillStyle = '#5f7a55'; g.fillRect(0, 0, 128, 64)
-      g.strokeStyle = '#2f4429'; g.lineWidth = 3; g.strokeRect(4, 4, 120, 56)
-      g.fillStyle = '#c9d7b8'; g.fillRect(0, 26, 128, 12)
-      g.fillStyle = '#23331f'; g.font = 'bold 20px Georgia'; g.fillText('100', 10, 24); g.fillText('100', 82, 58)
-      g.beginPath(); g.arc(64, 32, 14, 0, Math.PI * 2); g.fillStyle = '#4a6142'; g.fill()
-    })
-    const brick = new THREE.BoxGeometry(0.32, 0.14, 0.16)
-    const brickMat = new THREE.MeshStandardMaterial({ map: bill, roughness: 0.8 })
-    const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 1.1), new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 1 }))
-    pallet.position.y = 0.07
-    this.money.add(pallet)
-    const inst = new THREE.InstancedMesh(brick, brickMat, 4 * 6 * 5)
-    let n = 0
-    const mm = new THREE.Matrix4()
-    for (let y = 0; y < 5; y++) for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 6; iz++) {
-      mm.makeRotationY((Math.random() - 0.5) * 0.06).setPosition(-0.5 + ix * 0.33, 0.21 + y * 0.145, -0.42 + iz * 0.17)
-      inst.setMatrixAt(n++, mm)
-    }
-    inst.castShadow = true
-    this.money.add(inst)
+    // the money: "Cash Pile and Money Stacks" by 3D Crackhouse (CC BY)
+    const cash = (await loadGLB('props/cashpile.glb')).clone(true)
+    this.shade(cash)
+    const res = this.place(cash, 2.2, 'max', 0, 0, 0.4)
+    res.pivot.removeFromParent()
+    this.money.add(res.pivot)
     this.money.position.copy(POINTS.vaultInside)
     this.scene.add(this.money)
-    const glow = new THREE.PointLight(0x9bffb0, 2.2, 5, 2)
+    const glow = new THREE.PointLight(0x9bffb0, 3, 6, 2)
     glow.position.set(0, 2, 0)
     this.money.add(glow)
   }
+  bunkerMixer!: THREE.AnimationMixer
+  bunkerDoors: THREE.AnimationAction[] = []
 
   private fire(x: number, z: number, y = 0.9, size = 1, light = true) {
     const flames: THREE.Sprite[] = []
@@ -478,11 +458,11 @@ export class World {
   }
 
   private async props() {
-    const [barrier, barrel, crate, trash, gen, sedan, suv, camry, cop, danfo, hiace] = await Promise.all([
+    const [barrier, barrel, crate, trash, gen, sedan, suv, camry, cop, danfo, hiace, ab1, ab2] = await Promise.all([
       loadGLB('props/concrete_road_barrier.glb'), loadGLB('props/barrel_03.glb'), loadGLB('props/wooden_crate_01.glb'),
       loadGLB('props/metal_trash_can.glb'), loadGLB('props/portable_generator.glb'),
       loadGLB('cars/sedan.glb'), loadGLB('cars/suv.glb'), loadGLB('cars/camry.glb'), loadGLB('cars/police_crownvic.glb'),
-      loadGLB('cars/danfo_wreck.glb'), loadGLB('cars/hiace.glb'),
+      loadGLB('cars/danfo_wreck.glb'), loadGLB('cars/hiace.glb'), loadGLB('cars/abandoned1.glb'), loadGLB('cars/abandoned2.glb'),
     ])
     const car = (src: THREE.Object3D, x: number, z: number, rot: number, len = 4.6, burnt = false) => {
       const o = src.clone(true)
@@ -503,11 +483,11 @@ export class World {
     this.fire(4.5, 64.2, 0.9, 1.1)
     car(sedan, -5, 52, -0.3, 4.6, true)
     this.fire(-5, 52, 1.0, 0.9)
-    car(suv, 5.5, 40, 1.4, 4.8)
+    car(ab1, 5.5, 40, 1.4, 4.6)
     car(danfo, -3, 24, 1.1, 6, true)
     this.fire(-3.3, 24, 1.6, 1.4)
     car(camry, 6, 18, 2.7, 4.6)
-    car(sedan, -6.5, -20, 0.2, 4.6)
+    car(ab2, -6.5, -20, 0.2, 4.7)
     car(suv, 4, -32, -0.6, 4.8, true)
     this.fire(4, -32, 1.1, 1)
     car(camry, -5, -46, 2.2, 4.6)
@@ -515,7 +495,7 @@ export class World {
     car(sedan, 22, 4, 1.57, 4.6, true)
     this.fire(22, 4, 1.0, 1)
     car(suv, 34, -4, 1.3, 4.8)
-    car(camry, -24, -3, 1.6, 4.6)
+    car(ab1, -24, -3, 1.6, 4.6)
     // Escape van in the west lot, the police cordon around it
     const van = hiace.clone(true)
     this.shade(van)
@@ -542,11 +522,13 @@ export class World {
     prop(gen, 1.2, 8, -76, 0.4, 0.6)
     // more of the evacuation that never made it out
     car(camry, -6, 61, 2.9, 4.6, true); this.fire(-6, 61, 0.8, 0.6, false)
-    car(suv, 6.5, 30, -0.2, 4.8)
+    car(ab2, 6.5, 30, -0.2, 4.7)
     car(sedan, -5.5, 12, 1.2, 4.6)
     car(cop, -4, -10, -0.9, 5)
     car(danfo, 30, 5, 1.62, 6, true); this.fire(30, 5, 1.6, 1.2, false)
-    car(camry, 46, -3, 1.4, 4.6)
+    car(ab2, 46, -3, 1.4, 4.7)
+    car(ab1, 11, -62, 2.6, 4.6)
+    car(ab2, -12, 70, 0.3, 4.7)
     car(sedan, -32, 4, -1.5, 4.6, true)
     car(suv, -5, -76, 0.8, 4.8)
     car(camry, 14, -82, 1.9, 4.6, true); this.fire(14, -82, 0.9, 0.8)
@@ -852,10 +834,12 @@ export class World {
     }
     this.ash.geometry.attributes.position.needsUpdate = true
     // vault door swings open (inward-left)
-    if (this.vaultOpen > 0) {
-      this.vaultPivot.rotation.y = -Math.min(1, this.vaultOpen) * 1.75
-      if (this.vaultOpen >= 0.3) { const i = this.boxes.indexOf(this.bunkerDoorBox); if (i >= 0) this.boxes.splice(i, 1) }
+    if (this.vaultOpen > 0 && !this.doorsStarted) {
+      this.doorsStarted = true
+      for (const a of this.bunkerDoors) if (/Blast_Doors|Garage_Door/i.test(a.getClip().name)) { a.paused = false; a.timeScale = 1.6 }
     }
+    if (this.doorsStarted && this.vaultOpen >= 0.5) { const i = this.boxes.indexOf(this.bunkerDoorBox); if (i >= 0) this.boxes.splice(i, 1) }
+    this.bunkerMixer?.update(dt)
   }
 
   /** Push a circle (x,z,r) out of every collider. */

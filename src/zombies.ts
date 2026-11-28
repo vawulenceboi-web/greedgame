@@ -26,6 +26,15 @@ export class Zombie {
   pitch = 1
   staggerT = 0
   topple = 0
+  /** Which side this one circles to: a pack surrounds instead of queueing. */
+  flank = Math.random() * 2 - 1
+  lungeT = 0
+  lungeCD = 0
+  sideT = 0
+  sideDir = 1
+  checkT = 0
+  checkPos = new THREE.Vector3()
+  noiseGoal: THREE.Vector3 | null = null
   constructor(public a: Actor, type: ZType) { this.type = type }
 }
 
@@ -82,6 +91,8 @@ export class Horde {
     q.deadT = 0
     q.staggerT = 0
     q.pitch = 0.85 + Math.random() * 0.35
+    q.flank = Math.random() * 2 - 1
+    q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.noiseGoal = null
     const diff = this.g.difficulty
     if (q.type === 'walker') { a.maxHp = 90; q.speed = 0.9 + Math.random() * 0.6; q.damage = 11 }
     if (q.type === 'runner') { a.maxHp = 70; q.speed = 3.3 + Math.random() * 0.7; q.damage = 9 }
@@ -91,6 +102,7 @@ export class Horde {
     a.hp = a.maxHp
     a.zombieArms = q.type === 'turned' ? 0.85 : 0
     a.play(state === 'idle' ? 'idle' : q.type === 'runner' ? 'run' : 'walk', 0.01, { restart: true })
+    if (state === 'chase' && Math.random() < 0.3) setTimeout(() => this.roar(q), 400)
     a.mixer.setTime(Math.random() * 3)
     return q
   }
@@ -117,7 +129,7 @@ export class Horde {
     a.hp -= amount * (head ? (q.type === 'brute' ? 2 : 3) : 1)
     a.hitFlash = 1
     if (q.state === 'idle') q.state = 'chase'
-    if (q.type !== 'brute') q.staggerT = 0.12
+    if (q.type !== 'brute' && (head || amount > 30)) q.staggerT = 0.1
     if (a.hp <= 0) this.kill(q, from, byPlayer, head)
   }
 
@@ -175,7 +187,7 @@ export class Horde {
       if (q.state === 'idle') {
         q.wanderT -= dt
         if (q.wanderT <= 0) { q.wanderT = 3 + Math.random() * 4; q.wanderDir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize() }
-        if (best && (dist < 16 || g.noiseAt(a.position) > 0.5)) q.state = 'chase'
+        if (best && (dist < 18 || g.noiseAt(a.position) > 0.5)) { q.state = 'chase'; this.roar(q) }
         if (q.wanderT > 1.5) {
           a.yaw = turnTo(a.yaw, Math.atan2(q.wanderDir.x, q.wanderDir.z), dt * 1.5)
           a.position.addScaledVector(q.wanderDir, 0.35 * dt)
@@ -191,8 +203,7 @@ export class Horde {
           g.audio.groan(a.position, 'scream', 0.8)
         }
         const dir = this._v.subVectors(best.position, a.position).setY(0)
-        const yawT = Math.atan2(dir.x, dir.z)
-        a.yaw = turnTo(a.yaw, yawT, dt * (q.type === 'runner' ? 6 : 3))
+        if (dist < 3) a.yaw = turnTo(a.yaw, Math.atan2(dir.x, dir.z), dt * 8)
         if (dist < (q.type === 'brute' ? 1.6 : 1.25) && q.attackT <= 0) {
           q.state = 'attack'
           q.attackT = q.type === 'brute' ? 2 : 1.4
@@ -201,12 +212,42 @@ export class Horde {
           g.audio.groan(a.position, 'attack', q.pitch)
         } else if (!a.busy) {
           let speed = q.speed
-          if (q.staggerT > 0) { q.staggerT -= dt; speed *= 0.2 }
-          if (dist < 1.1) speed = 0
-          dir.normalize()
-          a.position.addScaledVector(dir, speed * dt)
-          a.play(q.type === 'runner' ? 'run' : 'walk', 0.3, { timeScale: q.type === 'runner' ? speed / 3.6 : q.type === 'brute' ? 0.9 : speed / 1.15 })
+          // frenzy: once they're close and can see you, they stop shambling
+          if (dist < 15) speed *= q.type === 'brute' ? 1.2 : q.type === 'runner' ? 1.1 : 1.45
+          if (q.staggerT > 0) { q.staggerT -= dt; speed *= 0.25 }
+          q.lungeCD -= dt
+          if (q.type !== 'brute' && dist > 1.4 && dist < 3.4 && q.lungeCD <= 0) { q.lungeT = 0.38; q.lungeCD = 2.2 + Math.random() * 1.5; g.audio.groan(a.position, 'attack', q.pitch) }
+          if (q.lungeT > 0) { q.lungeT -= dt; speed = 5.8 }
+          if (dist < 1.05) speed = 0
+          // surround: aim for a point beside the target, closing as they get near
+          const goal = this._w.copy(best.position)
+          if (dist > 3) {
+            const side = Math.min(5, dist * 0.35) * q.flank
+            goal.x += -dir.z / Math.max(0.001, dir.length()) * side
+            goal.z += dir.x / Math.max(0.001, dir.length()) * side
+          }
+          const mv = goal.sub(a.position).setY(0)
+          if (mv.lengthSq() > 1e-4) mv.normalize()
+          // blocked by a car or a wall: slide round it
+          q.checkT -= dt
+          if (q.checkT <= 0) {
+            if (speed > 0.5 && a.position.distanceTo(q.checkPos) < speed * 0.25) { q.sideT = 1.1; q.sideDir = Math.random() < 0.5 ? -1 : 1 }
+            q.checkT = 0.7; q.checkPos.copy(a.position)
+          }
+          if (q.sideT > 0) { q.sideT -= dt; const sx = -mv.z * q.sideDir, sz = mv.x * q.sideDir; mv.x = mv.x * 0.3 + sx; mv.z = mv.z * 0.3 + sz; mv.normalize() }
+          a.position.addScaledVector(mv, speed * dt)
+          a.yaw = turnTo(a.yaw, Math.atan2(mv.x, mv.z), dt * (q.type === 'runner' || q.lungeT > 0 ? 8 : 4))
+          a.play(q.type === 'runner' || speed > 2.6 ? 'run' : 'walk', 0.3, { timeScale: q.type === 'runner' || speed > 2.6 ? speed / 3.6 : q.type === 'brute' ? 0.9 * speed / q.speed : speed / 1.15 })
           a.zombieArms = q.type === 'turned' ? 0.85 : 0
+        }
+      }
+      // heard a gunshot but nobody's in sight: go and look
+      if (q.state === 'chase' && dist > 40) {
+        if (!q.noiseGoal && g.noiseAt(a.position) > 0.5) q.noiseGoal = g.player.position.clone()
+        if (q.noiseGoal) {
+          const v = this._v.subVectors(q.noiseGoal, a.position).setY(0)
+          if (v.length() < 2) q.noiseGoal = null
+          else { v.normalize(); a.position.addScaledVector(v, q.speed * 1.2 * dt); a.yaw = turnTo(a.yaw, Math.atan2(v.x, v.z), dt * 3) }
         }
       }
       if (q.state === 'attack') {
@@ -232,6 +273,16 @@ export class Horde {
       if (near) a.update(dt)
       else a.mixer.update(dt)
     }
+  }
+
+  private roarT = 0
+  /** A roar when one locks on: a warning, and it spreads to the rest. */
+  roar(q: Zombie) {
+    const now = performance.now()
+    if (now - this.roarT < 1400 || Math.random() > 0.55) return
+    this.roarT = now
+    this.g.audio.play(['z_roar1', 'z_roar2', 'z_roar3'][Math.floor(Math.random() * 3)], { pos: q.a.position, volume: 0.9, rate: q.pitch, range: 60 })
+    for (const o of this.list) if (o.state === 'idle' && o.a.position.distanceTo(q.a.position) < 14) o.state = 'chase'
   }
 
   clearAround(p: THREE.Vector3, r: number) {

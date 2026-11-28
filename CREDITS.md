@@ -34,6 +34,8 @@ Walk/run/idle, rifle, fighting and reaction takes retargeted onto the Rocketbox 
 | suv.glb | [Lexus RX 350 MK2](https://sketchfab.com/3d-models/3c232be56b1b44e2aa6000a0f626680c) | Merc_TV | CC BY 4.0 |
 | camry.glb | [2006 Toyota Camry](https://sketchfab.com/3d-models/3cf0bc6c19d14080a2cfdb80bc3efc57) | tonielpro520 | CC BY 4.0 |
 | police_crownvic.glb | [Police Car 3d Model](https://sketchfab.com/3d-models/fe331bad7f684257b9ac96d35876ca42) | Polyowlstudios | CC BY 4.0 |
+| abandoned1.glb | [Abandoned Generic Sedan 1 - Game Ready](https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf) | Rashad Ibrahimli | CC BY 4.0 |
+| abandoned2.glb | [Abandoned Generic Sedan 2 - Game Ready](https://sketchfab.com/3d-models/abandoned-generic-sedan-2-game-ready-db2df46c49f9441286c84c66208ef7ac) | Rashad Ibrahimli | CC BY 4.0 |
 | danfo_wreck.glb | [Lagos Danfo Bus](https://sketchfab.com/3d-models/41b71827dcc94339b627fb79d9a7adb7) (wrecked) | arcoma330 | CC BY 4.0 |
 
 ## Buildings — `public/assets/buildings/`
@@ -45,8 +47,11 @@ Walk/run/idle, rifle, fighting and reaction takes retargeted onto the Rocketbox 
 | office_midrise.glb | [Mid rise wall to wall office building](https://sketchfab.com/3d-models/mid-rise-wall-to-wall-office-building-4d2c3f3450ef4e849056b88b49873ce2) | aitortilla01 | CC BY 4.0 |
 | office_stone.glb | [Realistic LowPoly Gameready Building](https://sketchfab.com/3d-models/realistic-lowpoly-gameready-building-4k-pbr-a891fd040a3a42989952267dc6be5b66) | abhayexe | Sketchfab Free Standard |
 
+## Bunker — `public/assets/bunker/`
+- bunker.glb: [Military Style Building (with animations)](https://sketchfab.com/3d-models/military-style-building-with-animations-1671685e1dd94b6e9216ead632f08f6e) by TampaJoey — CC BY 4.0, textures resized/WebP.
+
 ## Props — `public/assets/props/`
-- Bank Vault Door by CommonSpence — [source](https://sketchfab.com/3d-models/bank-vault-door-66ed0c4af0284ed09363a4c35ee7ba3d) — CC BY 4.0 (decimated)
+- cashpile.glb: [Cash Pile and Money Stacks](https://sketchfab.com/3d-models/cash-pile-and-money-stacks-87fa8f53ad404b1487ecf85fb1404eeb) by 3D Crackhouse — CC BY 4.0
 - Duffel Bag by AMINE (amineloop) — [source](https://sketchfab.com/3d-models/duffel-bag-473e5236ae284061bbe1b38b713db250) — CC BY 4.0
 - Poly Haven (CC0): concrete road barrier, barrel 03, wooden crate 01, metal trash can, portable generator — https://polyhaven.com
 

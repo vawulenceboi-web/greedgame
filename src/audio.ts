@@ -49,7 +49,7 @@ export class Audio {
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     const es = ['z_growl1', 'z_growl2', 'z_growl3', 'z_scream', 'z_attack', 'z_death', 'gun_ak', 'gun_smg', 'gun_shotgun', 'gun_pump', 'gun_reload', 'gun_empty',
-      'hit_flesh', 'hit_concrete', 'explosion', 'flare', 'vault_open', 'hack_beep', 'alarm', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'sting_hit', 'page_turn', 'hurt', 'amb_city']
+      'hit_flesh', 'hit_concrete', 'explosion', 'flare', 'z_roar1', 'z_roar2', 'z_roar3', 'coin', 'cash_count', 'stamp', 'vault_open', 'hack_beep', 'alarm', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'sting_hit', 'page_turn', 'hurt', 'amb_city']
     const lib = ['footsteps-walk', 'footsteps-run', 'police-siren']
     await Promise.all([...es, ...lib].map((f) => [f, `sfx/el/${f}.mp3`]).map(async ([name, path]) => {
       try { this.buffers.set(name, await c.decodeAudioData((await loadAudio(path)).slice(0))) } catch { /* a missing sound never blocks play */ }
@@ -59,6 +59,9 @@ export class Audio {
 
   resume() { this.ctx?.resume().catch(() => {}) }
   setMuted(m: boolean) { this.muted = m; this.applyGain() }
+  private volume = 0.9
+  private musicVol = 0.7
+  setLevels(volume: number, music: number) { this.volume = volume; this.musicVol = music; this.applyGain() }
   setHostMuted(m: boolean) { this.hostMuted = m; this.applyGain() }
   setPaused(p: boolean) {
     this.paused = p
@@ -66,7 +69,7 @@ export class Audio {
     if (p) { this.ctx.suspend().catch(() => {}); for (const t of this.tracks.values()) t.el.pause(); this.voiceEl?.pause() }
     else { if (!this.hostMuted) this.ctx.resume().catch(() => {}); const t = this.tracks.get(this.currentMusic); t?.el.play().catch(() => {}) }
   }
-  private applyGain() { if (this.master) this.master.gain.value = this.muted || this.hostMuted ? 0 : 0.9 }
+  private applyGain() { if (this.master) this.master.gain.value = this.muted || this.hostMuted ? 0 : this.volume }
 
   private spatial(pos?: THREE.Vector3, range = 40) {
     if (!pos || !this.ctx) return { gain: 1, pan: 0 }
@@ -237,7 +240,7 @@ export class Audio {
     const c = this.ctx
     if (!c || this.paused) return
     this.musicLevel += (this.musicTarget - this.musicLevel) * Math.min(1, dt * 0.8)
-    this.music.gain.value += (0.6 * this.duck - this.music.gain.value) * Math.min(1, dt * 4)
+    this.music.gain.value += (0.85 * this.musicVol * this.duck - this.music.gain.value) * Math.min(1, dt * 4)
     if (this.fireGain) this.fireGain.gain.value = 0.55 / (1 + (fireDist / 4) ** 2)
     // low synth pulse under the score when the horde is close
     this.pulseT -= dt
