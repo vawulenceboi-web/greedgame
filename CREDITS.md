@@ -89,7 +89,7 @@ heartbeat) generated with [ElevenLabs](https://elevenlabs.io) sound effects. Foo
 The crew speak in subtitles; there are no synthetic voices.
 
 ## Fonts
-Bangers and Oswald (SIL Open Font License), loaded from Google Fonts.
+Bangers and Oswald (SIL Open Font License), bundled with the game from the @fontsource packages (no external font requests).
 
 ## Fire, smoke and explosions — `public/assets/fx/`
 | File | Source | Author | Licence |
