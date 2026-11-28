@@ -889,7 +889,7 @@ export class Game {
     }
     for (const c of this.crew) {
       if (c === held) c.aimedT += real
-      else c.aimedT = Math.max(0, c.aimedT - real * 1.5)
+      else c.aimedT = Math.max(0, c.aimedT - real * 0.5)
       c.warnCool -= real
       if (c !== held || !c.standing || c.state === 'hostile') continue
       if (c.aimedT > 0.45 && c.warnCool <= 0) {
