@@ -7,7 +7,7 @@ const cache = new Map<string, Promise<THREE.Group>>()
 let total = 0
 let done = 0
 const listeners = new Set<(p: number) => void>()
-export function onProgress(fn: (p: number) => void) { listeners.add(fn); fn(total ? done / total : 0) }
+export function onProgress(fn: (p: number) => void) { listeners.add(fn); fn(total ? done / total : 0); return () => { listeners.delete(fn) } }
 function bump() { done++; for (const fn of listeners) fn(total ? done / total : 1) }
 
 export const url = (p: string) => `assets/${p}`

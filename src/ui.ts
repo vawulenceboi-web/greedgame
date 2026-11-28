@@ -43,7 +43,9 @@ export class UI {
     return s
   }
 
+  private loaded = false
   loading(msg: string, p: number) {
+    if (this.loaded) return // later downloads (voice, music) must never cover the game
     let el = $('#loading')
     if (!el) {
       this.root.insertAdjacentHTML('beforeend', `<div id="loading"><div class="ld-title">GREED<span>THE LAST FORTUNE</span></div><div class="ld-bar"><i></i></div><div class="ld-msg"></div></div>`)
@@ -52,7 +54,7 @@ export class UI {
     $('.ld-msg', el).textContent = msg
     ;($('.ld-bar i', el) as HTMLElement).style.width = `${Math.round(p * 100)}%`
   }
-  doneLoading() { $('#loading')?.classList.add('gone'); setTimeout(() => $('#loading')?.remove(), 900) }
+  doneLoading() { this.loaded = true; $('#loading')?.classList.add('gone'); setTimeout(() => $('#loading')?.remove(), 900) }
 
   title() {
     const pr = save.profile()

@@ -14,7 +14,7 @@ async function boot() {
   game.ui = ui
   ;(window as any).__game = game
   let msg = 'Loading'
-  onProgress((p) => ui.loading(msg, p))
+  const stopProgress = onProgress((p) => ui.loading(msg, p))
   ui.loading(msg, 0)
   await game.load((m) => { msg = m; ui.loading(m, 0.95) })
 
@@ -54,6 +54,7 @@ async function boot() {
   })
 
   game.firstFrame = () => {
+    stopProgress()
     ui.doneLoading()
     started.then(() => og.ready())
   }
