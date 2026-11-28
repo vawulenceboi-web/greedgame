@@ -34,16 +34,45 @@ export function loadGun(kind: GunKind) {
   return p
 }
 
+/** Where the support hand closes on each gun (gun space: grip at the origin, muzzle +z). */
+const GUARD: Record<GunKind, THREE.Vector3> = {
+  ak47: new THREE.Vector3(0, 0.03, 0.3),
+  smg: new THREE.Vector3(0, 0.0, 0.2),
+  shotgun: new THREE.Vector3(0, 0.0, 0.36),
+}
+
 interface Bones {
   hips?: THREE.Bone; spine?: THREE.Bone; spine1?: THREE.Bone; spine2?: THREE.Bone; neck?: THREE.Bone; head?: THREE.Bone
   lArm?: THREE.Bone; lFore?: THREE.Bone; lHand?: THREE.Bone; lMid?: THREE.Bone
   rArm?: THREE.Bone; rFore?: THREE.Bone; rHand?: THREE.Bone; rMid?: THREE.Bone
+  lFingers?: THREE.Bone[][]; rFingers?: THREE.Bone[][]; lIndex?: THREE.Bone; lPinky?: THREE.Bone; rIndex?: THREE.Bone; rPinky?: THREE.Bone
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3()
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion()
 const _m = new THREE.Matrix4()
 const UP = new THREE.Vector3(0, 1, 0)
+/** Which way a finger closes about the knuckle line on this rig (found by eye). */
+export let CURL_SIGN = 1
+export function setCurlSign(v: number) { CURL_SIGN = v }
+
+/** Analytic two-bone IK: upper/lower/end, reaching for target, bending towards pole. */
+function twoBoneIK(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3) {
+  const A = upper.getWorldPosition(new THREE.Vector3())
+  const B = lower.getWorldPosition(new THREE.Vector3())
+  const C = end.getWorldPosition(new THREE.Vector3())
+  const l1 = A.distanceTo(B), l2 = B.distanceTo(C)
+  const toT = new THREE.Vector3().subVectors(target, A)
+  const d = THREE.MathUtils.clamp(toT.length(), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+  toT.normalize()
+  const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
+  const n = new THREE.Vector3().crossVectors(toT, new THREE.Vector3().subVectors(pole, A)).normalize()
+  const bend = new THREE.Vector3().crossVectors(n, toT).normalize()
+  const Bd = A.clone().addScaledVector(toT, cosA * l1).addScaledVector(bend, Math.sqrt(1 - cosA * cosA) * l1)
+  aimBone(upper, lower, Bd.clone().sub(A).normalize(), 1)
+  const T = A.clone().addScaledVector(toT, d)
+  aimBone(lower, end, T.sub(lower.getWorldPosition(new THREE.Vector3())).normalize(), 1)
+}
 
 /** Rotate a bone by a world-space delta rotation, keeping its children attached. */
 export function rotateBoneWorld(bone: THREE.Object3D, delta: THREE.Quaternion) {
@@ -107,7 +136,15 @@ export class Actor {
       if (b.isBone) {
         const n = b.name.replace(/^mixamorig:?/i, '')
         const map: Record<string, keyof Bones> = { Hips: 'hips', Spine: 'spine', Spine1: 'spine1', Spine2: 'spine2', Neck: 'neck', Head: 'head', LeftArm: 'lArm', LeftForeArm: 'lFore', LeftHand: 'lHand', LeftHandMiddle1: 'lMid', RightArm: 'rArm', RightForeArm: 'rFore', RightHand: 'rHand', RightHandMiddle1: 'rMid' }
-        if (map[n]) a.bones[map[n]] = b
+        if (map[n]) (a.bones as Record<string, unknown>)[map[n]] = b
+        const f = /^(Left|Right)Hand(Index|Middle|Ring|Pinky)([123])$/.exec(n)
+        if (f) {
+          const key = f[1] === 'Left' ? 'lFingers' : 'rFingers'
+          const list = (a.bones[key] ??= [[], [], [], []])
+          list[['Index', 'Middle', 'Ring', 'Pinky'].indexOf(f[2])][+f[3] - 1] = b
+          if (f[3] === '1' && f[2] === 'Index') a.bones[f[1] === 'Left' ? 'lIndex' : 'rIndex'] = b
+          if (f[3] === '1' && f[2] === 'Pinky') a.bones[f[1] === 'Left' ? 'lPinky' : 'rPinky'] = b
+        }
       }
       const m = o as THREE.SkinnedMesh
       if (m.isMesh) {
@@ -295,30 +332,57 @@ export class Actor {
     }
   }
 
-  /** Lay the gun from the right palm (grip) to the left palm (handguard), as the rifle takes hold it. */
+  /**
+   * The gun in the right hand at the grip, pointing where the take's two hands point; then the
+   * left arm reaches (two-bone IK) for the handguard and both hands close round the gun.
+   */
   private holdGun() {
     const b = this.bones
     const gun = this.gun!
     if (!b.rHand || !b.lHand) return
-    b.rHand.getWorldPosition(_a)
-    if (b.rMid) { b.rMid.getWorldPosition(_b); _a.lerp(_b, 0.55) }
-    b.lHand.getWorldPosition(_c)
-    if (b.lMid) { b.lMid.getWorldPosition(_b); _c.lerp(_b, 0.5) }
-    const dir = _d.subVectors(_c, _a)
-    if (dir.lengthSq() < 0.01) {
-      // Hands apart (reload or a one-handed take): point along the body.
-      dir.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(_q))
-    }
+    const grip = b.rHand.getWorldPosition(new THREE.Vector3())
+    if (b.rMid) grip.lerp(b.rMid.getWorldPosition(_b), 0.55)
+    const support = b.lHand.getWorldPosition(new THREE.Vector3())
+    if (b.lMid) support.lerp(b.lMid.getWorldPosition(_b), 0.5)
+    const dir = _d.subVectors(support, grip)
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(_q))
     dir.normalize()
     const side = new THREE.Vector3().crossVectors(UP, dir).normalize()
     const up = new THREE.Vector3().crossVectors(dir, side)
     _m.makeBasis(side, up, dir)
     _q.setFromRotationMatrix(_m)
-    // into root-local space
     this.root.getWorldQuaternion(_q2)
     gun.quaternion.copy(_q2.clone().invert().multiply(_q))
-    _a.addScaledVector(up, -0.025)
-    gun.position.copy(this.root.worldToLocal(_a.clone()))
+    grip.addScaledVector(up, -0.025)
+    gun.position.copy(this.root.worldToLocal(grip.clone()))
+    gun.updateMatrixWorld(true)
+    // support hand onto the handguard, palm under it, elbow down and out
+    if (b.lArm && b.lFore && this.gunKind) {
+      const guard = GUARD[this.gunKind].clone().applyMatrix4(gun.matrixWorld)
+      const wrist = guard.clone().addScaledVector(dir, -0.075).addScaledVector(up, -0.045).addScaledVector(side, -0.02)
+      const shoulder = b.lArm.getWorldPosition(new THREE.Vector3())
+      const pole = shoulder.clone().addScaledVector(UP, -1).addScaledVector(side, -0.6).addScaledVector(dir, -0.2)
+      twoBoneIK(b.lArm, b.lFore, b.lHand, wrist, pole)
+      // fingers forward along the handguard, wrapping up round it
+      const along = dir.clone().multiplyScalar(0.75).addScaledVector(side, 0.45).addScaledVector(up, 0.25).normalize()
+      aimBone(b.lHand, b.lMid ?? b.lHand.children[0], along, 1)
+    }
+    this.curl(b.rFingers, b.rIndex, b.rPinky, 1.25, 0.7)
+    this.curl(b.lFingers, b.lIndex, b.lPinky, 1.1, 1)
+  }
+
+  /** Close a hand: every finger joint turns about the knuckle line. */
+  private curl(fingers: THREE.Bone[][] | undefined, index: THREE.Bone | undefined, pinky: THREE.Bone | undefined, amount: number, indexShare: number) {
+    if (!fingers || !index || !pinky) return
+    const across = pinky.getWorldPosition(new THREE.Vector3()).sub(index.getWorldPosition(_a)).normalize()
+    fingers.forEach((chain, f) => {
+      const k = f === 0 ? indexShare : 1
+      chain.forEach((bone, j) => {
+        if (!bone) return
+        _q.setFromAxisAngle(across, -amount * k * (j === 0 ? 0.75 : 0.9) * CURL_SIGN)
+        rotateBoneWorld(bone, _q)
+      })
+    })
   }
 
   muzzleWorld(out: THREE.Vector3) {

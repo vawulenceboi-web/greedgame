@@ -14,6 +14,24 @@ export async function debugView(shot: string) {
   const world = new World()
   await world.build()
   const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 600)
+  if (shot.startsWith('gun')) {
+    if (new URLSearchParams(location.search).get('curl') === '-1') (await import('./actor')).setCurlSign(-1)
+    const poses = ['rifleIdle', 'rifleAim', 'rifleWalk']
+    const models: [string, 'ak47' | 'smg' | 'shotgun'][] = [['f_soldier', 'ak47'], ['f_suit', 'smg'], ['m_afro', 'shotgun']]
+    const actors: Actor[] = []
+    for (let i = 0; i < 3; i++) {
+      const a = await Actor.create(models[i][0], 'crew', {}, models[i][1])
+      a.position.set(0, 0, 58.3 + i * 1.7); a.yaw = shot === 'gunfront' ? -Math.PI / 2 : 0
+      a.play(poses[i], 0); world.scene.add(a.root); actors.push(a)
+    }
+    if (shot === 'gunfront') { cam.position.set(-4.2, 1.35, 60); cam.lookAt(0, 1.15, 60); const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(-6, 4, 62); world.scene.add(key) } else { cam.position.set(-4.2, 1.35, 60); cam.lookAt(0, 1.15, 60)
+    const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(-6, 4, 62); world.scene.add(key) }
+    cam.fov = 40; cam.updateProjectionMatrix()
+    const clock = new THREE.Timer()
+    const loop = (now: number) => { clock.update(now); const dt = Math.min(0.05, clock.getDelta()); for (const a of actors) a.update(dt); world.update(dt, cam.position); renderer.render(world.scene, cam); (window as any).__frames = ((window as any).__frames ?? 0) + 1; requestAnimationFrame(loop) }
+    requestAnimationFrame(loop)
+    return
+  }
   if (shot === 'vm') {
     const vm = new Viewmodel(); await vm.load()
     ;(window as any).__vm = vm
