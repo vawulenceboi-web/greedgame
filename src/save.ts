@@ -8,7 +8,7 @@
 export type Checkpoint = 'street' | 'loot' | 'escape'
 
 export interface RunSave {
-  v: 1
+  v: 2
   checkpoint: Checkpoint
   crew: { id: string; hp: number; loyalty: number; state: string }[]
   player: { hp: number; mag: number; reserve: number }
@@ -23,7 +23,12 @@ export interface RunSave {
 export interface Settings { volume: number; music: number; sensitivity: number; subtitles: boolean }
 export interface Profile { endings: string[]; best: number; runs: number; kills: number; headshots: number; deaths: number; taken: number }
 
-const KEY_RUN = 'greed.run.v1'
+// v2: builds before this kept a run after you died; those saves are ignored (and removed)
+const KEY_RUN = 'greed.run.v2'
+const OLD_RUN_KEYS = ['greed.run.v1']
+const RUN_MAX_AGE = 48 * 3600 * 1000
+const CHECKPOINTS: Checkpoint[] = ['street', 'loot', 'escape']
+const CREW_IDS = ['raven', 'ade', 'nkem', 'twitch', 'mike', 'vivian']
 const KEY_SET = 'greed.settings.v1'
 const KEY_PRO = 'greed.profile.v1'
 
@@ -33,7 +38,20 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* private window: play on */ } }
 
 export const save = {
-  run(): RunSave | null { try { const s = localStorage.getItem(KEY_RUN); return s ? JSON.parse(s) as RunSave : null } catch { return null } },
+  /** The run in progress, only if it is a real, live one: right version, a known checkpoint,
+   *  three known crewmates, a living player, saved in the last two days. Anything else is wiped. */
+  run(): RunSave | null {
+    try {
+      for (const k of OLD_RUN_KEYS) localStorage.removeItem(k)
+      const s = localStorage.getItem(KEY_RUN)
+      if (!s) return null
+      const r = JSON.parse(s) as RunSave
+      const ok = r && r.v === 2 && CHECKPOINTS.includes(r.checkpoint) && Array.isArray(r.crew) && r.crew.length === 3 &&
+        r.crew.every((c) => CREW_IDS.includes(c.id)) && r.player && r.player.hp > 0 && Date.now() - (r.savedAt || 0) < RUN_MAX_AGE
+      if (!ok) { localStorage.removeItem(KEY_RUN); return null }
+      return r
+    } catch { return null }
+  },
   saveRun(r: RunSave) { write(KEY_RUN, r) },
   clearRun() { try { localStorage.removeItem(KEY_RUN) } catch { /* */ } },
   settings(): Settings { return read<Settings>(KEY_SET, { volume: 0.9, music: 0.7, sensitivity: 1, subtitles: true }) },

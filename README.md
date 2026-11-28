@@ -167,7 +167,7 @@ Everything is saved **in your browser only** (localStorage). There is no account
 
 - **Run checkpoints**: leaving the start, vault open, money taken. Saved with crew health, loyalty and
   state, your ammo, the bag, pickups used and drums blown. **CONTINUE** on the title screen picks it up
-  after a closed tab or a refresh. Dying wipes it: a failed run is gone.
+  after a closed tab, a refresh or QUIT TO TITLE. Dying, reaching the van or a save older than two days wipes it.
 - **Settings**: volume, music, sensitivity, subtitles.
 - **Profile**: runs, kills, headshots, deaths, best take, total taken, endings found.
 

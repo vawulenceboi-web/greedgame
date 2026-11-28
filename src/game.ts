@@ -347,7 +347,7 @@ export class Game {
   /** Save the run here (this browser only). */
   checkpoint(cp: Checkpoint) {
     const r: RunSave = {
-      v: 1, checkpoint: cp,
+      v: 2, checkpoint: cp,
       crew: this.crew.map((c) => ({ id: c.def.id, hp: Math.max(0, c.a.hp), loyalty: c.loyalty, state: c.state })),
       player: { hp: Math.max(1, this.player.hp), mag: this.mag, reserve: this.reserve },
       bag: this.bag, bagStart: this.bagStart, stats: { ...this.stats },
@@ -492,6 +492,7 @@ export class Game {
     this.audio.play('stamp', { volume: 1 })
     if (!standing.length) { this.ending('lonewolf'); return }
     this.phase = 'choice'
+    save.clearRun() // at the van the run is decided: nothing left to continue
     this.audio.setMusic('tension')
     this.audio.setTension(0.2)
     // gather at the van door
