@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { loadAudio, url } from './assets'
 
-type Music = 'tension' | 'action' | 'ending' | ''
+type Music = 'story' | 'tension' | 'action' | 'ending' | ''
 
 /**
- * Web Audio mixer. Sound effects, score and voices generated with ElevenLabs, plus
- * synthesised layers: infected throats for variety, the tension pulse.
+ * Web Audio mixer. Recorded sounds only: real gunshots, CC0 zombie recordings, Kevin MacLeod's
+ * score. Deliberately sparse: menus are silent, the crew talk in subtitles, and the zombies only
+ * make a noise when it means something (moaning nearby, spotting you, attacking, dying).
  */
 export class Audio {
   ctx: AudioContext | null = null
@@ -48,10 +49,11 @@ export class Audio {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
     const d = this.noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-    const es = ['z_growl1', 'z_growl2', 'z_growl3', 'z_scream', 'z_attack', 'z_death', 'gun_ak', 'gun_smg', 'gun_shotgun', 'gun_pump', 'gun_reload', 'gun_empty',
-      'hit_flesh', 'hit_concrete', 'explosion', 'flare', 'z_roar1', 'z_roar2', 'z_roar3', 'coin', 'cash_count', 'stamp', 'vault_open', 'hack_beep', 'alarm', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'sting_hit', 'page_turn', 'hurt', 'amb_city']
-    const lib = ['footsteps-walk', 'footsteps-run', 'police-siren']
-    await Promise.all([...es, ...lib].map((f) => [f, `sfx/el/${f}.mp3`]).map(async ([name, path]) => {
+    const rec = ['gun_rifle', 'gun_pistol', 'explosion',
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `z_moan${i}`), ...[1, 2, 3, 4, 5, 6].map((i) => `z_attack${i}`),
+      'z_roar1', 'z_roar2', 'z_roar3', 'z_death1', 'z_death2', 'z_death3', 'z_death4']
+    const el = ['gun_pump', 'gun_reload', 'gun_empty', 'hit_flesh', 'hit_concrete', 'coin', 'cash_count', 'stamp', 'vault_open', 'bag_zip', 'cash', 'van_start', 'fire_loop', 'heartbeat', 'footsteps-walk', 'footsteps-run']
+    await Promise.all([...rec.map((f) => [f, `sfx/rec/${f}.mp3`]), ...el.map((f) => [f, `sfx/el/${f}.mp3`])].map(async ([name, path]) => {
       try { this.buffers.set(name, await c.decodeAudioData((await loadAudio(path)).slice(0))) } catch { /* a missing sound never blocks play */ }
     }))
     this.startAmbience()
@@ -98,68 +100,35 @@ export class Audio {
     src.start(t, opts.offset ?? 0, opts.duration)
   }
 
+  /** Real recorded shots: the rifle crack for rifles and SMGs (tighter, higher), a deep pistol report for the shotgun. */
   gun(kind: string, pos?: THREE.Vector3, player = false) {
-    const v = player ? 0.8 : 0.5
-    if (kind === 'shotgun') { this.play('gun_shotgun', { pos, volume: v, range: 100, duration: 1.4 }); this.play('gun_pump', { pos, volume: v * 0.7, delay: 0.42 }) }
-    else this.play(kind === 'smg' ? 'gun_smg' : 'gun_ak', { pos, volume: v, range: 100, duration: 0.9 })
+    const v = player ? 1 : 0.55
+    if (kind === 'shotgun') { this.play('gun_pistol', { pos, volume: v * 1.1, rate: 0.68, range: 110 }); this.play('gun_pump', { pos, volume: v * 0.6, delay: 0.45 }) }
+    else if (kind === 'smg') this.play('gun_rifle', { pos, volume: v * 0.85, rate: 1.14, range: 90, duration: 0.7 })
+    else this.play('gun_rifle', { pos, volume: v, range: 110 })
   }
 
+  private moanAt = 0
   groan(pos: THREE.Vector3, kind: 'moan' | 'scream' | 'attack' | 'die' = 'moan', pitch = 1) {
-    if (kind === 'scream') return this.play('z_scream', { pos, volume: 0.9, rate: pitch, range: 70, duration: 2.4 })
-    if (kind === 'attack') return this.play('z_attack', { pos, volume: 0.8, rate: pitch, range: 25 })
-    if (kind === 'die') return this.play('z_death', { pos, volume: 0.7, rate: pitch, range: 35 })
-    if (Math.random() < 0.7) {
-      const n = ['z_growl1', 'z_growl2', 'z_growl3'][Math.floor(Math.random() * 3)]
-      const buf = this.buffers.get(n)
-      const off = buf ? Math.random() * Math.max(0, buf.duration - 2.2) : 0
-      return this.play(n, { pos, volume: 0.6, rate: pitch * (0.85 + Math.random() * 0.3), range: 32, offset: off, duration: 1.6 + Math.random() })
-    }
-    this.synthGroan(pos, pitch)
-  }
-
-  /** A throat formant over a buzzing glottal source: no two infected sound alike. */
-  private synthGroan(pos: THREE.Vector3, pitch: number) {
-    const c = this.ctx
-    if (!c || this.paused) return
-    const { gain, pan } = this.spatial(pos, 30)
-    if (gain < 0.02) return
-    const t = c.currentTime, dur = 0.9 + Math.random() * 0.9
-    const base = (70 + Math.random() * 35) * pitch
-    const osc = c.createOscillator(); osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(base, t); osc.frequency.linearRampToValueAtTime(base * 0.75, t + dur)
-    const vib = c.createOscillator(); vib.frequency.value = 5 + Math.random() * 9
-    const vibG = c.createGain(); vibG.gain.value = base * 0.08
-    vib.connect(vibG).connect(osc.frequency)
-    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 520 * pitch; f1.Q.value = 3
-    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1100 * pitch; f2.Q.value = 5
-    const env = c.createGain()
-    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(gain * 0.4, t + 0.08); env.gain.linearRampToValueAtTime(0, t + dur)
-    const p = c.createStereoPanner(); p.pan.value = pan
-    osc.connect(f1); osc.connect(f2); f1.connect(env); f2.connect(env); env.connect(p).connect(this.sfx)
-    osc.start(t); vib.start(t); osc.stop(t + dur + 0.05); vib.stop(t + dur + 0.05)
+    const pick = (base: string, n: number) => `${base}${1 + Math.floor(Math.random() * n)}`
+    if (kind === 'scream') return this.play('z_roar2', { pos, volume: 1, rate: 0.8 * pitch, range: 80 })
+    if (kind === 'attack') return this.play(pick('z_attack', 6), { pos, volume: 0.85, rate: pitch, range: 25 })
+    if (kind === 'die') return this.play(pick('z_death', 4), { pos, volume: 0.7, rate: pitch, range: 35 })
+    // moans: never a wall of noise, one at a time from the horde
+    const now = this.ctx?.currentTime ?? 0
+    if (now < this.moanAt) return
+    this.moanAt = now + 0.9 + Math.random() * 1.2
+    this.play(pick('z_moan', 10), { pos, volume: 0.6, rate: pitch * (0.9 + Math.random() * 0.2), range: 30 })
   }
 
   impact(pos: THREE.Vector3, flesh: boolean) { this.play(flesh ? 'hit_flesh' : 'hit_concrete', { pos, volume: flesh ? 0.55 : 0.3, range: 30 }) }
   reload() { this.play('gun_reload', { volume: 0.8 }) }
   empty() { this.play('gun_empty', { volume: 0.6, duration: 0.4 }) }
-  hurt() { this.play('hurt', { volume: 0.6 }) }
+  hurt() { this.play('hit_flesh', { volume: 0.5, rate: 0.8 }) }
 
+  /** Menus are silent; only the money makes a noise. */
   ui(kind: 'hover' | 'click' | 'cash' | 'bad' | 'good' | 'page' | 'sting') {
-    if (kind === 'hover') this.blip(900, 0.03, 0.05)
-    if (kind === 'click') this.blip(500, 0.06, 0.12, 'triangle')
     if (kind === 'cash') this.play('cash', { volume: 0.8 })
-    if (kind === 'bad') this.blip(140, 0.3, 0.25, 'sawtooth')
-    if (kind === 'good') { this.blip(660, 0.12, 0.12, 'triangle'); setTimeout(() => this.blip(990, 0.2, 0.12, 'triangle'), 110) }
-    if (kind === 'page') this.play('page_turn', { volume: 0.7 })
-    if (kind === 'sting') this.play('sting_hit', { volume: 0.9 })
-  }
-  private blip(freq: number, dur: number, vol: number, type: OscillatorType = 'sine') {
-    const c = this.ctx
-    if (!c) return
-    const t = c.currentTime
-    const o = c.createOscillator(); o.type = type; o.frequency.value = freq
-    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    o.connect(g).connect(this.sfx); o.start(t); o.stop(t + dur + 0.02)
   }
 
   footsteps(mode: '' | 'walk' | 'run') {
@@ -185,24 +154,21 @@ export class Audio {
   }
 
   private startAmbience() {
-    this.loop('amb_city', 0.5, this.sfx)
     this.fireGain = this.loop('fire_loop', 0, this.sfx)
-    const siren = this.loop('police-siren', 0.03, this.sfx)
-    void siren
   }
 
   /** Streamed score; crossfades between the tension, action and ending cues. */
   setMusic(name: Music) {
     const c = this.ctx
     if (!c || name === this.currentMusic) return
-    const files: Record<string, string> = { tension: 'mus_tension', action: 'mus_action', ending: 'mus_ending' }
+    const files: Record<string, string> = { story: 'mus_story', tension: 'mus_tension', action: 'mus_action', ending: 'mus_ending' }
     const old = this.tracks.get(this.currentMusic)
     if (old) { old.gain.gain.setTargetAtTime(0, c.currentTime, 0.8); const el = old.el; setTimeout(() => el.pause(), 3500) }
     this.currentMusic = name
     if (!name) return
     let tr = this.tracks.get(name)
     if (!tr) {
-      const el = new window.Audio(url(`sfx/el/${files[name]}.mp3`))
+      const el = new window.Audio(url(`sfx/rec/${files[name]}.mp3`))
       el.loop = true; el.crossOrigin = 'anonymous'; el.preload = 'auto'
       const src = c.createMediaElementSource(el)
       const gain = c.createGain(); gain.gain.value = 0
@@ -212,27 +178,11 @@ export class Audio {
     }
     tr.el.currentTime = name === 'action' ? 0 : tr.el.currentTime
     tr.el.play().catch(() => {})
-    tr.gain.gain.setTargetAtTime(name === 'ending' ? 0.8 : 0.55, c.currentTime, 1.2)
+    tr.gain.gain.setTargetAtTime(name === 'ending' || name === 'story' ? 0.8 : 0.6, c.currentTime, 1.2)
   }
 
-  /** An ElevenLabs line. Resolves when it finishes (or at once if it cannot play). */
-  voice(key: string): Promise<void> {
-    const c = this.ctx
-    if (!c || this.paused) return Promise.resolve()
-    if (this.voiceEl) { this.voiceEl.pause(); this.voiceEl = null }
-    const el = new window.Audio(url(`vo/${key}.mp3`))
-    el.crossOrigin = 'anonymous'
-    const src = c.createMediaElementSource(el)
-    src.connect(this.voiceBus)
-    this.voiceEl = el
-    this.duck = 0.45
-    return new Promise((resolve) => {
-      const done = () => { if (this.voiceEl === el) { this.voiceEl = null; this.duck = 1 } resolve() }
-      el.addEventListener('ended', done, { once: true })
-      el.addEventListener('error', done, { once: true })
-      el.play().catch(done)
-    })
-  }
+  /** The crew speak in subtitles only: no synthetic voices. Kept so callers can await it. */
+  voice(_key: string): Promise<void> { return Promise.resolve() }
 
   setTension(level: number) { this.musicTarget = level }
 
@@ -242,16 +192,6 @@ export class Audio {
     this.musicLevel += (this.musicTarget - this.musicLevel) * Math.min(1, dt * 0.8)
     this.music.gain.value += (0.85 * this.musicVol * this.duck - this.music.gain.value) * Math.min(1, dt * 4)
     if (this.fireGain) this.fireGain.gain.value = 0.55 / (1 + (fireDist / 4) ** 2)
-    // low synth pulse under the score when the horde is close
-    this.pulseT -= dt
-    if (this.pulseT <= 0 && this.musicLevel > 0.3) {
-      this.pulseT = 60 / (80 + this.musicLevel * 50)
-      const t = c.currentTime
-      const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 41
-      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(60, t + 0.2)
-      const g = c.createGain(); g.gain.setValueAtTime(0.1 * this.musicLevel, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25)
-      o.connect(f).connect(g).connect(this.music); o.start(t); o.stop(t + 0.3)
-    }
     if (hpFrac < 0.35) {
       this.heartbeatT -= dt
       if (this.heartbeatT <= 0) { this.heartbeatT = 0.7 + hpFrac * 1.5; this.play('heartbeat', { volume: 0.9 * (1 - hpFrac), duration: 0.9 }) }

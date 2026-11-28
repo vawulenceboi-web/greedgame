@@ -24,6 +24,7 @@ interface Particle { s: THREE.Sprite; v: THREE.Vector3; life: number; max: numbe
 /** Muzzle flashes, tracers, blood, sparks and flying banknotes, all pooled. */
 export class FX {
   private parts: Particle[] = []
+  private spritePool: THREE.Sprite[] = []
   private tracers: { line: THREE.Line; life: number }[] = []
   private flashLights: THREE.PointLight[] = []
   private flashSprites: THREE.Sprite[] = []
@@ -67,18 +68,33 @@ export class FX {
     s.userData.life = 0.05
   }
 
+  private tracerPool: { line: THREE.Line; life: number }[] = []
   tracer(a: THREE.Vector3, b: THREE.Vector3) {
-    const g = new THREE.BufferGeometry().setFromPoints([a.clone().lerp(b, 0.05), b])
-    const line = new THREE.Line(g, this.tracerMat.clone())
-    this.scene.add(line)
-    this.tracers.push({ line, life: 0.06 })
+    let t = this.tracerPool.pop()
+    if (!t) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3))
+      t = { line: new THREE.Line(g, this.tracerMat.clone()), life: 0 }
+      t.line.frustumCulled = false
+      this.scene.add(t.line)
+    }
+    const pos = t.line.geometry.attributes.position as THREE.BufferAttribute
+    const s = this._t.copy(a).lerp(b, 0.05)
+    pos.setXYZ(0, s.x, s.y, s.z); pos.setXYZ(1, b.x, b.y, b.z); pos.needsUpdate = true
+    t.line.visible = true; t.life = 0.06
+    this.tracers.push(t)
   }
+  private _t = new THREE.Vector3()
 
   private spawn(map: THREE.Texture, pos: THREE.Vector3, v: THREE.Vector3, size: number, life: number, grav: number, additive = false, grow = 0) {
-    const mat = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending })
-    const s = new THREE.Sprite(mat)
+    let s = this.spritePool.pop()
+    if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); this.scene.add(s) }
+    const mat = s.material
+    if (mat.map !== map) { mat.map = map }
+    const blend = additive ? THREE.AdditiveBlending : THREE.NormalBlending
+    if (mat.blending !== blend) { mat.blending = blend; mat.needsUpdate = true }
+    mat.rotation = 0; mat.opacity = 1
+    s.visible = true
     s.position.copy(pos); s.scale.set(size, map === this.billTex ? size * 0.47 : size, 1)
-    this.scene.add(s)
     this.parts.push({ s, v, life, max: life, grav, spin: (Math.random() - 0.5) * 8, grow })
   }
 
@@ -120,6 +136,12 @@ export class FX {
     }
   }
 
+  /** Spawn one of everything far below the map, so the first real shot never builds a shader. */
+  warm() {
+    const p = new THREE.Vector3(0, -50, 0), d = new THREE.Vector3(0, 1, 0)
+    this.blood(p, d, 0.3); this.sparks(p, d); this.bills(p, 1); this.tracer(p, p.clone().add(d)); this.bloodPoolAt(p, 0.5); this.muzzle(p, 0.1)
+  }
+
   update(dt: number) {
     for (let i = 0; i < this.flashLights.length; i++) {
       const l = this.flashLights[i]
@@ -131,7 +153,7 @@ export class FX {
       const t = this.tracers[i]
       t.life -= dt
       ;(t.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, t.life / 0.06)
-      if (t.life <= 0) { t.line.removeFromParent(); t.line.geometry.dispose(); (t.line.material as THREE.Material).dispose(); this.tracers.splice(i, 1) }
+      if (t.life <= 0) { t.line.visible = false; this.tracers.splice(i, 1); this.tracerPool.push(t) }
     }
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i]
@@ -143,7 +165,7 @@ export class FX {
       p.s.material.rotation += p.spin * dt
       if (p.grow) p.s.scale.multiplyScalar(1 + p.grow * dt)
       p.s.material.opacity = Math.min(1, p.life / p.max * 2)
-      if (p.life <= 0) { p.s.removeFromParent(); p.s.material.dispose(); this.parts.splice(i, 1) }
+      if (p.life <= 0) { p.s.visible = false; this.parts.splice(i, 1); this.spritePool.push(p.s) }
     }
     for (const m of this.bloodPool) if (m.userData.grow > 0) { const t = Math.min(1, m.userData.grow + dt * 0.8); m.scale.setScalar(t * m.userData.size); m.userData.grow = t >= 1 ? 0 : t }
   }

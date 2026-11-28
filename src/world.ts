@@ -81,6 +81,7 @@ export class World {
     this.skyline()
     this.dressing()
     this.ashParticles()
+    for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffa040, 0, 26, 1.6); this.scene.add(l); this.blastLights.push(l) }
     this.edges()
   }
 
@@ -771,14 +772,21 @@ export class World {
     s.scale.setScalar(6.5)
     s.userData.flip = 0
     this.scene.add(s)
-    const light = new THREE.PointLight(0xffa040, 120, 26, 1.6)
+    const light = this.blastLights[this.blastI++ % this.blastLights.length]
     light.position.copy(s.position)
-    this.scene.add(light)
     this.blasts.push({ s, light, t: 0 })
     this.fire(ex.pos.x, ex.pos.z, 0.1, 0.7, false)
     return ex.pos
   }
+  /** One explosion sprite, so its material is compiled at load. */
+  warmBlast() {
+    const tex = this.explosionTex.clone(); tex.repeat.set(1 / 6, 1 / 6)
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
+    s.position.set(0, -50, 0); this.scene.add(s); this.blasts.push({ s, light: this.blastLights[0], t: 1.2 })
+  }
   blasts: { s: THREE.Sprite; light: THREE.PointLight; t: number }[] = []
+  private blastLights: THREE.PointLight[] = []
+  private blastI = 0
 
   private ashParticles() {
     const n = 1400
@@ -843,7 +851,7 @@ export class World {
       map.offset.set((frame % 6) / 6, 1 - (Math.floor(frame / 6) + 1) / 6)
       b.s.scale.setScalar(6.5 + b.t * 3)
       b.light.intensity = Math.max(0, 120 * (1 - b.t * 2.5))
-      if (b.t > 1.25) { b.s.removeFromParent(); b.light.removeFromParent(); b.s.material.dispose(); this.blasts.splice(i, 1) }
+      if (b.t > 1.25) { b.s.removeFromParent(); b.light.intensity = 0; b.s.material.dispose(); this.blasts.splice(i, 1) }
     }
     // ash drifts around the focus point
     const arr = this.ash.geometry.attributes.position.array as Float32Array
@@ -867,6 +875,13 @@ export class World {
   }
 
   /** Push a circle (x,z,r) out of every collider. */
+  /** Something knee-to-chest high right there (a car, a barrier): a zombie can clamber over it. */
+  lowObstacleNear(p: THREE.Vector3, r: number) {
+    for (const c of this.circles) if (c.h <= 2.1 && Math.hypot(p.x - c.x, p.z - c.z) < r + c.r) return true
+    for (const b of this.boxes) if (b.h <= 2.1 && p.x > b.minX - r && p.x < b.maxX + r && p.z > b.minZ - r && p.z < b.maxZ + r) return true
+    return false
+  }
+
   collide(p: THREE.Vector3, r: number) {
     for (const b of this.boxes) {
       if (p.x + r < b.minX || p.x - r > b.maxX || p.z + r < b.minZ || p.z - r > b.maxZ) continue

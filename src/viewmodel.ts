@@ -140,6 +140,13 @@ export class Viewmodel {
     if (this.muzzleSprite.visible && this.flash.intensity < 1) this.muzzleSprite.visible = false
   }
 
+  warm(renderer: THREE.WebGLRenderer) {
+    const hidden: THREE.Object3D[] = []
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true } })
+    renderer.compile(this.scene, this.camera)
+    for (const o of hidden) o.visible = false
+  }
+
   render(renderer: THREE.WebGLRenderer, aspect: number) {
     if (Math.abs(this.camera.aspect - aspect) > 1e-3) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix() }
     const auto = renderer.autoClear

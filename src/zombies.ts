@@ -6,7 +6,7 @@ export type ZType = 'walker' | 'runner' | 'brute' | 'turned'
 
 const TURNED_MODELS = ['m_prisoner', 'm_tee', 'm_denim', 'm_shorts', 'm_track', 'f_dress', 'f_skirt', 'm_hawker', 'm_doctor']
 const SPAWNS: [number, number][] = [
-  [0, 84], [-6, 84], [6, 84], [0, -94], [-20, -92], [20, -92], [-56, 0], [56, 0], [56, -5], [-56, 6],
+  [0, 84], [-6, 84], [6, 84], [0, -98.5], [-20, -92], [20, -92], [-56, 0], [56, 0], [56, -5], [-56, 6],
   [0, 30], [0, -30], [26, 0], [-26, 0], [44, 2], [-44, -6], [0, 50], [0, -50], [-24, -82], [24, -82], [0, 10], [0, -12],
   // the bunker plaza: they come out of every alley
   [-12, -70], [12, -70], [-12, -96], [12, -96], [-10, -64], [10, -64], [-8, -80], [8, -82],
@@ -38,6 +38,9 @@ export class Zombie {
   checkPos = new THREE.Vector3()
   noiseGoal: THREE.Vector3 | null = null
   scentT = 8
+  hopT = 0
+  hopDir = new THREE.Vector3()
+  dodgeCD = 1
   constructor(public a: Actor, type: ZType) { this.type = type }
 }
 
@@ -51,6 +54,8 @@ export class Horde {
   frozen = false
   private _v = new THREE.Vector3()
   private _w = new THREE.Vector3()
+  private _u = new THREE.Vector3()
+  private _f = new THREE.Vector3()
 
   constructor(private g: Game) {}
 
@@ -61,7 +66,7 @@ export class Horde {
     const turned = { walk: 'walk', run: 'run', attack: 'jab', idle: 'idle', dieB: 'dying', dieF: 'fall' }
     for (let i = 0; i < counts.walker; i++) {
       const tint = new THREE.Color().setHSL(0.25 + Math.random() * 0.08, 0.15, 0.75 + Math.random() * 0.25)
-      jobs.push(Actor.createCustom('zombies/walker.glb', 'zombie', walker, { height: 1.72 + Math.random() * 0.14, tint }).then((a) => new Zombie(a, i % 3 === 2 ? 'runner' : 'walker')))
+      jobs.push(Actor.createCustom('zombies/walker.glb', 'zombie', walker, { height: 1.72 + Math.random() * 0.14, tint }).then((a) => new Zombie(a, i % 2 === 1 ? 'runner' : 'walker')))
     }
     for (let i = 0; i < counts.brute; i++) jobs.push(Actor.createCustom('zombies/hazmat.glb', 'zombie', brute, { height: 1.95, inPlace: ['Zombie_Walk_Root'] }).then((a) => new Zombie(a, 'brute')))
     for (let i = 0; i < counts.turned; i++) {
@@ -97,11 +102,11 @@ export class Horde {
     q.staggerT = 0
     q.pitch = 0.85 + Math.random() * 0.35
     q.flank = Math.random() * 2 - 1
-    q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.noiseGoal = null; q.scentT = 4 + Math.random() * 8
+    q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.hopT = 0; q.noiseGoal = null; q.scentT = 4 + Math.random() * 8
     const diff = this.g.difficulty
-    if (q.type === 'walker') { a.maxHp = 90; q.speed = 0.9 + Math.random() * 0.6; q.damage = 11 }
-    if (q.type === 'runner') { a.maxHp = 70; q.speed = 3.3 + Math.random() * 0.7; q.damage = 9 }
-    if (q.type === 'brute') { a.maxHp = 320; q.speed = 1.05; q.damage = 24 }
+    if (q.type === 'walker') { a.maxHp = 90; q.speed = 1.5 + Math.random() * 0.8; q.damage = 11 }
+    if (q.type === 'runner') { a.maxHp = 70; q.speed = 4.3 + Math.random() * 0.9; q.damage = 9 }
+    if (q.type === 'brute') { a.maxHp = 320; q.speed = 1.6; q.damage = 24 }
     if (q.type === 'turned') { a.maxHp = 75; q.speed = 1.1 + Math.random() * 0.5; q.damage = 10 }
     a.maxHp *= diff
     a.hp = a.maxHp
@@ -118,10 +123,11 @@ export class Horde {
     const cam = this.g.camera
     const fwd = this._v.set(0, 0, -1).applyQuaternion(cam.quaternion)
     const options = SPAWNS.filter(([x, z]) => {
+      if (Math.abs(x) < 6.5 && z > -95.5 && z < -77.5) return false // the bunker
       const d = Math.hypot(x - p.x, z - p.z)
       if (d < (this.nearBunker ? 18 : 26) || d > 70) return false
       const dir = this._w.set(x - p.x, 0, z - p.z).normalize()
-      return dir.dot(fwd) < 0.55 || d > 45
+      return dir.dot(fwd) < 0.55 || d > 30
     })
     if (!options.length) return null
     const [x, z] = options[Math.floor(Math.random() * options.length)]
@@ -143,6 +149,7 @@ export class Horde {
     a.alive = false
     q.state = 'dead'
     q.deadT = 0
+    q.hopT = 0; q.lungeT = 0; a.body.position.y = 0
     a.zombieArms = 0
     this.kills++
     this.g.onZombieKilled(q, byPlayer, head)
@@ -162,9 +169,11 @@ export class Horde {
     if (!this.frozen) {
       this.spawnT -= dt
       const alive = this.alive.length
-      const target = Math.min(this.list.length, this.target + Math.round(this.rage * 8))
+      const target = Math.min(this.list.length, this.target + Math.round(this.rage * 8) + Math.min(10, Math.floor(g.stats.time / 50)))
       if (this.spawnT <= 0 && alive < target) {
-        this.spawnT = (g.phase === 'escape' ? 0.5 : g.phase === 'hack' ? 0.7 : 1.5) * (1 - this.rage * 0.5)
+        this.spawnT = (g.phase === 'escape' ? 0.6 : g.phase === 'hack' ? 0.8 : 1.1) * (1 - this.rage * 0.5)
+        // they come in packs
+        if (Math.random() < 0.25 && alive + 2 < target) { this.spawnOffscreen('runner'); this.spawnOffscreen() }
         const r = Math.random()
         this.spawnOffscreen(r < 0.08 + g.dangerBoost * 0.08 + this.rage * 0.08 ? 'brute' : r < 0.3 + this.rage * 0.15 ? 'runner' : undefined)
       }
@@ -231,8 +240,16 @@ export class Horde {
           if (dist < 15) speed *= (q.type === 'brute' ? 1.2 : q.type === 'runner' ? 1.1 : 1.45) + this.rage * 0.25
           if (q.staggerT > 0) { q.staggerT -= dt; speed *= 0.25 }
           q.lungeCD -= dt
-          if (q.type !== 'brute' && dist > 1.4 && dist < 3.4 && q.lungeCD <= 0) { q.lungeT = 0.38; q.lungeCD = 2.2 + Math.random() * 1.5; g.audio.groan(a.position, 'attack', q.pitch) }
-          if (q.lungeT > 0) { q.lungeT -= dt; speed = 5.8 }
+          if (q.type !== 'brute' && dist > 1.6 && dist < 4.6 && q.lungeCD <= 0) { q.lungeT = 0.42; q.lungeCD = 2.2 + Math.random() * 1.5; g.audio.groan(a.position, 'attack', q.pitch) }
+          if (q.lungeT > 0) { q.lungeT -= dt; speed = 7.5; a.body.position.y = Math.sin(Math.PI * Math.max(0, 1 - q.lungeT / 0.42)) * 0.55 } else if (q.hopT <= 0) a.body.position.y = 0
+          // they see the barrel on them and break sideways
+          q.dodgeCD -= dt
+          if (q.dodgeCD <= 0 && q.type !== 'brute' && dist > 6 && dist < 28 && best === g.player) {
+            q.dodgeCD = 1.2 + Math.random()
+            const cam = g.camera, to = this._u.subVectors(a.position, cam.position).setY(0).normalize()
+            const f = cam.getWorldDirection(this._f).setY(0).normalize()
+            if (to.dot(f) > 0.992 && Math.random() < (q.type === 'runner' ? 0.6 : 0.35)) { q.sideT = 0.45; q.sideDir = Math.random() < 0.5 ? -1 : 1; speed *= 1.6 }
+          }
           if (dist < 1.05) speed = 0
           // surround: aim for a point beside the target, closing as they get near
           const goal = this._w.copy(best.position)
@@ -246,11 +263,20 @@ export class Horde {
           // blocked by a car or a wall: slide round it
           q.checkT -= dt
           if (q.checkT <= 0) {
-            if (speed > 0.5 && a.position.distanceTo(q.checkPos) < speed * 0.25) { q.sideT = 1.1; q.sideDir = Math.random() < 0.5 ? -1 : 1 }
+            if (speed > 0.5 && a.position.distanceTo(q.checkPos) < speed * 0.25) {
+              // a car in the way: over it, not around it
+              if (q.type !== 'brute' && q.hopT <= 0 && g.world.lowObstacleNear(a.position, a.radius + 0.6)) { q.hopT = 0.75; q.hopDir.copy(mv) }
+              else { q.sideT = 1.1; q.sideDir = Math.random() < 0.5 ? -1 : 1 }
+            }
             q.checkT = 0.7; q.checkPos.copy(a.position)
           }
           if (q.sideT > 0) { q.sideT -= dt; const sx = -mv.z * q.sideDir, sz = mv.x * q.sideDir; mv.x = mv.x * 0.3 + sx; mv.z = mv.z * 0.3 + sz; mv.normalize() }
-          a.position.addScaledVector(mv, speed * dt)
+          if (q.hopT > 0) {
+            q.hopT -= dt
+            a.position.addScaledVector(q.hopDir, Math.max(3.8, speed) * dt)
+            a.body.position.y = Math.sin(Math.PI * Math.max(0, 1 - q.hopT / 0.75)) * 1.25
+            if (q.hopT <= 0) a.body.position.y = 0
+          } else a.position.addScaledVector(mv, speed * dt)
           a.yaw = turnTo(a.yaw, Math.atan2(mv.x, mv.z), dt * (q.type === 'runner' || q.lungeT > 0 ? 8 : 4))
           a.play(q.type === 'runner' || speed > 2.6 ? 'run' : 'walk', 0.3, { timeScale: q.type === 'runner' || speed > 2.6 ? speed / 3.6 : q.type === 'brute' ? 0.9 * speed / q.speed : speed / 1.15 })
           a.zombieArms = q.type === 'turned' ? 0.85 : 0
@@ -280,7 +306,7 @@ export class Horde {
         const d2 = dx * dx + dz * dz
         if (d2 < 0.5 && d2 > 1e-6) { const d = Math.sqrt(d2); a.position.x += dx / d * (0.71 - d) * 0.5; a.position.z += dz / d * (0.71 - d) * 0.5 }
       }
-      g.world.collide(a.position, a.radius)
+      if (q.hopT <= 0) g.world.collide(a.position, a.radius)
       const d2 = a.position.distanceToSquared(g.camera.position)
       const near = d2 < 58 * 58
       a.setShadow(d2 < 24 * 24)

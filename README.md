@@ -8,6 +8,7 @@
 - Plays in the browser. No download, no sign-up, no login.
 - Desktop (mouse + keyboard) and phones/tablets (on-screen touch controls).
 - Your progress saves in your own browser and survives a refresh.
+- The story is told in inked comic panels over music. Sound is kept for what matters: gunfire, the dead, the money.
 
 ---
 
@@ -37,7 +38,8 @@ The run has four acts, each opened with an inked comic panel.
 1. **Pick your crew.** Six survivors, you take three. Each has a perk, a gun, and two hidden motives you
    can see on their card: **GREED** and **LOYALTY**.
 2. **Reach the vault.** Fight down the avenue to the bunker. The closer you get, the thicker and angrier
-   the horde. Press **E / USE** at the door to crack the vault, then hold the line while it opens.
+   the horde. Press **E / USE** at the door: the *CRACKING THE VAULT* bar fills (12–20 s, faster with
+   Twitch or Vivian) while you hold the line. Then the blast doors open, and the vault is **full of the dead**.
    *Vault open = MISSION COMPLETE* (and a checkpoint).
 3. **Take the bag and run for the van.** You carry the money. Every bite tears the bag and bills fly out.
 4. **Decide at the van.** *Split it*, and anyone whose greed outweighs their loyalty may turn on you.
@@ -90,8 +92,10 @@ Settings (from the title or pause screen): master volume, music, look sensitivit
 | **Big Mike** | Heavy | Shotgun | Double health, walls the horde | 52 | 58 |
 | **Vivian** | Banker | SMG | Opens the vault fast and finds **+$20,000** more | 94 | 30 |
 
-Every crewmate is voiced (ElevenLabs) and barks about what is happening: contact, reloads, kills, the bag,
-being shot by you, deciding to leave.
+The crew talk in subtitles (no synthetic voices) about what is happening: contact, reloads, kills, the bag,
+being shot by you, deciding to leave. They move up a step ahead of you on either side, never in your line of
+fire, and your gun hits harder than theirs: they help, you carry the fight. They take real damage: when one
+goes down you have 22 seconds to revive them, and zombies feeding on a downed crewmate finish them faster.
 
 ## Greed and loyalty
 
@@ -119,9 +123,12 @@ does the same.
 
 ## The zombies
 
-- **Walkers** shamble, **runners** sprint, **hazmat brutes** soak bullets, scream when they spot you and hit hard.
-- They **hunt you**, not just the crew. Standing still doesn't hide you: they catch your scent, and a roar
-  brings the rest of the pack.
+- **Walkers** stagger fast, **runners** sprint nearly as fast as you can, **hazmat brutes** soak bullets,
+  scream when they spot you and hit hard. Half the horde are runners.
+- They **multiply**: they arrive in packs, from ahead, the sides and behind, and the longer you take the more
+  there are. Standing still doesn't hide you: they catch your scent, and a roar brings the rest of the pack.
+- They **leap** at you from a few metres away, **vault over cars** instead of walking round them, and
+  **break sideways** when they see your barrel on them.
 - Gunfire is noise: shots draw them from far away.
 - They flank, surround you, lunge from a few metres away and slide around cars to reach you.
 - Near the bunker there are more of them, they spawn faster, and there are more runners and brutes.
@@ -132,7 +139,7 @@ does the same.
 | | |
 |---|---|
 | The vault | **$100,000** (+$20,000 with Vivian) |
-| A walker bite while carrying the bag | −$1,200 |
+| A bite while carrying the bag | −$1,200 |
 | A brute hit while carrying the bag | −$3,000 |
 | Split | Half goes to the surviving crew |
 | Betray | You keep it all, if you win the firefight |
@@ -166,7 +173,7 @@ Everything is saved **in your browser only** (localStorage). There is no account
 A private window, or clearing site data, starts fresh. The game still plays fine if storage is blocked.
 
 ## Tips
-- Headshots do triple damage (double on brutes).
+- Headshots do triple damage (double on brutes). Every 12th kill you scavenge a magazine; ammo crates give 120 rounds.
 - Keep the medic alive. Keep the greedy ones in front of you, not behind.
 - Don't fight inside the bunker door with fuel drums next to your crew.
 - Want to keep all the money? Keep your loyal crew's loyalty high: the more of them stand with you, the
@@ -234,12 +241,12 @@ src/
   input.ts            mouse/keyboard, pointer lock, touch controls
   comic.ts            comic-book renderer (ink lines, flat colours, halftone) for story panels and portraits
   fx.ts               muzzle flashes, tracers, blood, sparks, flying banknotes, blood pools
-  audio.ts            Web Audio mixer, 3D positional sound, music, voice lines with ducking
+  audio.ts            Web Audio mixer, positional sound, streamed music
   ui.ts / ui.css      menus, HUD, story pages, crew select, stamps, pause, settings, ending ledger
   save.ts             localStorage: run checkpoints, settings, profile
-  data.ts             crew, story, voice lines, endings
+  data.ts             crew, story, subtitle lines, endings
   debug.ts            developer camera views (see below)
-public/assets/        models, animations, textures, sounds, voices, fx (see CREDITS.md)
+public/assets/        models, animations, textures, sounds, music, fx (see CREDITS.md)
 ```
 
 ## Debug views and testing
@@ -262,15 +269,19 @@ crew select, the street, vault, loot, escape, both choices at the van, the ledge
 touch movement, look, fire and pause.
 
 ## Performance notes
-- About 32 MB of assets. Textures are WebP, 512 px (256 px on the bunker), deduplicated.
+- About 36 MB of assets (music streams in after the first frame). Textures are WebP, 512 px (256 px on the bunker), deduplicated.
 - Meshes decimated with gltf-transform; the walker zombie was joined into a single mesh in Blender.
 - Few real lights, an instanced skyline, shadows only on characters close to the camera, and zombies
   culled beyond 58 m.
 - Phones render at 1× pixel ratio, desktop at up to 1.5×.
+- Every shader (zombies, crew, blood, sparks, explosions) is compiled behind the loading screen, and the
+  number of lights never changes during play, so nothing compiles mid-fight (that is what makes phones freeze).
+- Particles and tracers are pooled; a lost WebGL context saves and reloads at the last checkpoint.
 
 ## Credits and licences
 
 All code, the level and the gameplay were made for OpenGame Jam #1. Third-party models, textures and
-effects are used under CC BY 4.0, CC0, MIT and the Sketchfab Free Standard licence. Voices, sound effects
-and music were generated with ElevenLabs. Full list with links: **[CREDITS.md](CREDITS.md)**, and in
+effects are used under CC BY 4.0, CC0, MIT and the Sketchfab Free Standard licence. Music by Kevin MacLeod
+(incompetech.com, CC BY 4.0); zombie recordings from OpenGameArt (CC0 / CC BY 3.0); gunshots from the creator's
+own earlier project; foley generated with ElevenLabs. Full list with links: **[CREDITS.md](CREDITS.md)**, and in
 game under **CREDITS**.

@@ -63,9 +63,29 @@ Walk/run/idle, rifle, fighting and reaction takes retargeted onto the Rocketbox 
 ## Textures — `public/assets/tex/`
 Poly Haven (CC0): asphalt 02, concrete pavement, rough concrete.
 
-## Voices, sound effects and music — `public/assets/vo/`, `public/assets/sfx/el/`
-Generated for this game with [ElevenLabs](https://elevenlabs.io) (text to speech and sound effects).
-Some layers (extra infected throats, the tension pulse) are synthesised live with the Web Audio API.
+## Music — `public/assets/sfx/rec/mus_*.mp3`
+Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under Creative Commons: By Attribution 4.0
+(http://creativecommons.org/licenses/by/4.0/):
+- "Dark Times" (title and story)
+- "Darkest Child" (the street)
+- "Volatile Reaction" (the vault, the escape, the standoff)
+- "Lightless Dawn" (endings; trimmed)
+
+## Zombie sounds — `public/assets/sfx/rec/z_*.mp3` (loudness-normalised)
+| Files | Source | Author | Licence |
+|---|---|---|---|
+| z_moan1–8, z_attack1–4 | [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) | artisticdude | CC0 |
+| z_moan9–10 | [Zombie Moans 01](https://opengameart.org/content/zombie-moans-01-by-emopreben) | emopreben | CC0 |
+| z_attack5–6, z_death1–2 | [Zombie/Skeleton/Monster voice effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects) | arcadeparty | CC0 |
+| z_roar1–3, z_death3–4 | [6 Zombie Sounds](https://opengameart.org/content/6-zombie-sounds) | chibibagu | CC BY 3.0 |
+
+## Gunshots and explosion — `public/assets/sfx/rec/gun_*.mp3`, `explosion.mp3`
+Recorded shots and blast reused from the creator's own earlier project (3dgame), with the creator's permission.
+
+## Other sound effects — `public/assets/sfx/el/`
+Foley (reload, pump, empty click, impacts, coins, cash counter, stamp, vault door, bag zip, van, fire,
+heartbeat) generated with [ElevenLabs](https://elevenlabs.io) sound effects. Footsteps from the creator's 3dgame project.
+The crew speak in subtitles; there are no synthetic voices.
 
 ## Fonts
 Bangers and Oswald (SIL Open Font License), loaded from Google Fonts.

@@ -8,7 +8,7 @@ export type CrewState = 'follow' | 'hack' | 'downed' | 'dead' | 'hostile' | 'abo
 /** What a standing crewmate has decided to do right now, from who they are. */
 type Intent = 'follow' | 'guard' | 'scout' | 'scavenge' | 'revive' | 'retreat' | 'desert'
 
-const SLOTS = [new THREE.Vector3(-1.7, 0, -1.3), new THREE.Vector3(1.8, 0, -1.6), new THREE.Vector3(0.2, 0, -3.0)]
+const SLOTS = [new THREE.Vector3(-2.3, 0, 3.4), new THREE.Vector3(2.4, 0, 3.0), new THREE.Vector3(-4.4, 0, 4.2)]
 const Y = new THREE.Vector3(0, 1, 0)
 
 /**
@@ -94,7 +94,7 @@ export class CrewMate {
     if (this.state === 'downed') {
       this.downT += dt
       if (!a.busy && a.current !== 'writhe') a.play('writhe', 0.6)
-      if (this.downT > 30) this.die(g)
+      if (this.downT > 22) this.die(g)
       a.update(dt)
       return
     }
@@ -284,7 +284,17 @@ export class CrewMate {
     const spread = g.carrying && this.selfish > 0.1 ? 0.55 : 1 + (1 - this.trust) * 0.9
     const slot = this._w.copy(this.slot).multiplyScalar(spread)
     if (this.intent === 'scout') slot.z = 4 + this.slot.x
-    return slot.applyAxisAngle(Y, p.yaw).add(p.position)
+    const goal = slot.applyAxisAngle(Y, p.yaw).add(p.position)
+    // never stand in your line of fire: out to the side of where the camera points
+    const fx = Math.sin(g.camYaw), fz = Math.cos(g.camYaw)
+    const rx = goal.x - p.position.x, rz = goal.z - p.position.z
+    const ahead = rx * fx + rz * fz, side = rx * fz - rz * fx
+    if (ahead > 0 && Math.abs(side) < ahead * 0.36 + 1.2) {
+      const s = (side >= 0 ? 1 : -1) * (ahead * 0.36 + 1.6)
+      goal.x = p.position.x + fx * ahead + fz * s
+      goal.z = p.position.z + fz * ahead - fx * s
+    }
+    return goal
   }
 
   private unstick(dt: number, g: Game, playerDist: number) {
@@ -408,7 +418,7 @@ export class CrewMate {
   takeDamage(g: Game, amount: number, fromPlayer: boolean) {
     const a = this.a
     if (!this.standing) {
-      if (this.state === 'downed' && fromPlayer) { a.hp -= amount; if (a.hp < -30) this.die(g) }
+      if (this.state === 'downed') { a.hp -= amount; this.downT += fromPlayer ? 0 : amount * 0.35; if (a.hp < -30 || this.downT > 22) this.die(g) }
       return
     }
     a.hp -= amount

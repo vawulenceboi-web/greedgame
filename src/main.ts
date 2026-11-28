@@ -39,6 +39,7 @@ async function boot() {
   const unlock = async () => {
     await game.audio.init()
     game.audio.resume()
+    if (game.phase === 'title' || game.phase === 'story' || game.phase === 'select') game.audio.setMusic('story')
     removeEventListener('pointerdown', unlock)
   }
   addEventListener('pointerdown', unlock)

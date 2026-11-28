@@ -51,6 +51,7 @@ export class Game {
   hackSpot = new THREE.Vector3(1.4, 0, -77.0)
   hacker: CrewMate | null = null
   hackProgress = 0
+  private vaultHorde = false
   hackTime = 45
   bag = 0
   bagStart = 0
@@ -114,6 +115,11 @@ export class Game {
     r.outputColorSpace = THREE.SRGBColorSpace
     container.appendChild(r.domElement)
     r.domElement.id = 'game-canvas'
+    r.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault()
+      try { if (this.phase !== 'title' && this.phase !== 'select' && this.phase !== 'story') sessionStorage.setItem('greed.autocontinue', '1') } catch { /* */ }
+      setTimeout(() => location.reload(), 300)
+    })
     this.input = new Input(r.domElement)
     this.comic = new ComicRenderer(r)
     this.resize()
@@ -144,7 +150,7 @@ export class Game {
     await this.vm.load()
     const [player] = await Promise.all([
       Actor.create('m_soldier', 'player', {}, 'ak47'),
-      this.horde.create({ walker: 28, brute: 5, turned: 0 }),
+      this.horde.create({ walker: 42, brute: 6, turned: 0 }),
       Promise.all(CREW.map(async (def) => { const a = await Actor.create(def.model, 'crew', {}, def.gun); this.candidates.push({ def, a }) })),
       loadGLB('props/duffel.glb').then((d) => { this.duffel = d.clone(true) }),
     ])
@@ -159,8 +165,16 @@ export class Game {
     progress('Inking the story')
     this.renderStory()
     this.renderPortraits()
-    // warm up shaders for every material in view
+    // Build every shader now, behind the loading screen: hidden things (the horde, the crew,
+    // blood, sparks, the explosion) would otherwise compile the first time they appear, and on
+    // a phone that is a visible freeze in the middle of a fight.
+    const hidden: THREE.Object3D[] = []
+    this.world.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true } })
+    this.fx.warm()
+    this.world.warmBlast()
     this.renderer.compile(this.world.scene, this.camera)
+    this.vm.warm(this.renderer)
+    for (const o of hidden) o.visible = false
   }
 
   private placePickups() {
@@ -312,11 +326,11 @@ export class Game {
     // the street: sleepers along the avenue, and more on the way
     const sleepers: [number, number][] = [[-3, 46], [4, 38], [-6, 30], [2, 14], [6, 8], [-4, -4], [0, -18], [5, -26], [-6, -36], [2, -44], [-3, -54], [6, -62], [-2, -70]]
     for (const [x, z] of sleepers) this.horde.spawn(x, z, 'idle')
-    this.horde.target = 18
-    this.horde.spawnT = 6
+    this.horde.target = 20
+    this.horde.spawnT = 4
     this.phase = 'street'
     this.stats = { kills: 0, headshots: 0, shots: 0, hits: 0, time: 0, lost: 0, revives: 0 }
-    this.mag = this.gun.mag; this.reserve = 180
+    this.mag = this.gun.mag; this.reserve = 300
     this.audio.setMusic('tension')
     this.audio.setTension(0.3)
     this.input.enabled = true
@@ -382,18 +396,18 @@ export class Game {
     this.phase = 'hack'
     const order = ['hacker', 'banker']
     this.hacker = this.crew.filter((c) => c.standing && order.includes(c.def.perk)).sort((a, b) => order.indexOf(a.def.perk) - order.indexOf(b.def.perk))[0] ?? null
-    this.hackTime = this.hacker ? (this.hacker.def.perk === 'hacker' ? 24 : 30) : 45
+    this.hackTime = this.hacker ? (this.hacker.def.perk === 'hacker' ? 12 : 16) : 20
     this.hackProgress = 0
+    this.vaultHorde = false
     if (this.hacker) { this.hacker.state = 'hack'; this.hacker.bark(this, 'vault') }
     else this.ui.toast('No hacker in the crew. Stay at the panel and crack it yourself.', '#d8c9a0', 5)
     const lead = this.crew.find((c) => c.def.perk === 'leader' && c.standing)
     if (lead) setTimeout(() => lead.bark(this, 'vault'), 2600)
-    this.horde.target = 25
+    this.horde.target = 20
     this.dangerBoost = 0.6
     this.horde.spawnT = 2
     this.audio.setMusic('action')
     this.audio.setTension(0.8)
-    this.audio.play('alarm', { volume: 0.35, duration: 6 })
     this.ui.objective(this.hacker ? `Defend ${this.hacker.def.name} while the vault is cracked` : 'Crack the vault (stay near the panel)')
   }
 
@@ -443,7 +457,6 @@ export class Game {
     for (let i = 0; i < 6; i++) this.horde.spawnOffscreen('runner')
     this.audio.setMusic('action')
     this.audio.setTension(1)
-    this.audio.play('alarm', { volume: 0.4, duration: 8 })
     this.ui.objective('Get the money to the van (west lot)')
     this.ui.toast('Every bite tears the bag. Keep them off you.', '#e0c060', 5)
     if (!restore) this.checkpoint('escape')
@@ -661,6 +674,8 @@ export class Game {
     if (!byPlayer) return
     this.stats.kills++
     if (head) this.stats.headshots++
+    // the dead were people once: some of them were carrying
+    if (this.stats.kills % 12 === 0) { this.reserve += 30; this.ui.toast('+30 rounds scavenged', '#d8b440', 1.5) }
     const saved = this.crew.find((c) => c.a === q.target && c.standing)
     if (saved && saved.savedT <= 0 && q.a.position.distanceTo(saved.a.position) < 3) {
       saved.savedT = 8
@@ -859,7 +874,7 @@ export class Game {
         if (k.kind === 'med' && p.hp >= p.maxHp) continue
         k.taken = true
         k.mesh.visible = false
-        if (k.kind === 'ammo') { this.reserve += 90; this.ui.toast('+90 rounds', '#d8b440', 2) }
+        if (k.kind === 'ammo') { this.reserve += 120; this.ui.toast('+120 rounds', '#d8b440', 2) }
         else {
           p.hp = Math.min(p.maxHp, p.hp + 45); this.ui.toast('+45 health', '#e06060', 2)
           // taking the medkit while a friend bleeds next to you is noticed
@@ -952,6 +967,8 @@ export class Game {
       }
       for (const c of this.crew) {
         if (!c.a.alive || c.state === 'dead' || c.state === 'downed') continue
+        // spraying at the horde past a friend doesn't hit them; aiming at them on purpose does
+        if (c.state !== 'hostile' && c.aimedT < 0.25) continue
         const h = c.a.rayHit(origin, dir, worldT)
         if (h && h.t > skip && (!best || h.t < best.t)) best = { ...h, c }
       }
@@ -968,7 +985,7 @@ export class Game {
       if (k < 3) this.fx.tracer(muzzle, end)
       const dmgFall = gun.kind === 'shotgun' ? Math.max(0.3, 1 - t / 25) : 1
       if (best?.z) {
-        this.horde.damage(best.z, gun.damage * dmgFall, p.position, best.head, true)
+        this.horde.damage(best.z, gun.damage * 1.6 * dmgFall, p.position, best.head, true)
         this.fx.blood(end, dir, best.head ? 1.5 : 0.8)
         this.audio.impact(end, true)
         anyHit = true; anyHead ||= best.head
@@ -1041,11 +1058,19 @@ export class Game {
       if (this.hacker && this.hacker.state === 'downed') this.ui.objective(`Revive ${this.hacker.def.name} to keep cracking`)
       else if (this.hacker) this.ui.objective(`Defend ${this.hacker.def.name} while the vault is cracked`)
       if (!this.hacker && !working) this.ui.objective('Get back to the panel to keep cracking')
-      if (Math.random() < dt * 1.5) this.audio.play('hack_beep', { pos: this.hackSpot, volume: 0.4 })
       this.ui.hack(this.hackProgress)
       if (this.hackProgress >= 1) { this.ui.hack(null); this.vaultCracked() }
     } else if (this.phase === 'loot') {
       if (this.world.vaultOpen > 0 && this.world.vaultOpen < 1) this.world.vaultOpen = Math.min(1, this.world.vaultOpen + dt * 0.4)
+      // the doors part and the vault is packed with the dead: they were guarding it the whole time
+      if (this.world.vaultOpen >= 0.5 && !this.vaultHorde) {
+        this.vaultHorde = true
+        for (let i = 0; i < 9; i++) {
+          const z = this.horde.spawn(-4 + (i % 3) * 4, -91 + Math.floor(i / 3) * 3, 'chase', i === 4 ? 'brute' : i % 3 === 0 ? 'runner' : undefined)
+          if (z) z.a.yaw = 0
+        }
+        this.ui.toast('THE VAULT IS FULL OF THEM', '#e05a4a', 3)
+      }
       if (!prompt && p.position.distanceTo(POINTS.vaultInside) < 2.4) {
         prompt = `${this.input.touch ? 'USE' : 'E'} · Take the money`
         if (inp.hit('KeyE')) this.takeMoney()
