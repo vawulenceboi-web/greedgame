@@ -71,7 +71,7 @@ export const ENDINGS: Record<string, Ending> = {
   together: { id: 'together', title: 'NOBODY LEFT BEHIND', text: 'Four of you drove out of Blackwater. The money was split down the middle and nobody counted twice.', tone: 'gold' },
   honor: { id: 'honor', title: 'HONOUR AMONG THIEVES', text: 'You kept your word, even with empty seats in the van. Half the money. All of your soul.', tone: 'gold' },
   knife: { id: 'knife', title: 'THE KNIFE IN THE BACK', text: 'You offered them half. Someone wanted all of it. You were faster.', tone: 'red' },
-  blood: { id: 'blood', title: 'BLOOD MONEY', text: 'One hundred thousand dollars. Three bodies by a white van. You drive alone, and you never stop checking the mirror.', tone: 'red' },
+  blood: { id: 'blood', title: 'BLOOD MONEY', text: 'Every last dollar. Three bodies by a white van. You drive alone, and you never stop checking the mirror.', tone: 'red' },
   lonewolf: { id: 'lonewolf', title: 'LONE WOLF', text: 'The city took your crew. It did not take the bag. Clean hands. Full pockets. Nobody to tell.', tone: 'grey' },
   greedkills: { id: 'greedkills', title: 'GREED KILLS', text: 'You went for all of it. They went for you. The bag lies in the road, and the dead are coming for the change.', tone: 'red' },
   betrayed: { id: 'betrayed', title: 'TRUST NO ONE', text: 'You offered a fair split. They put you in the ground for it.', tone: 'red' },

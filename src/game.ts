@@ -128,7 +128,7 @@ export class Game {
     this.fx = new FX(this.world.scene)
     this.world.scene.add(this.camera)
     // the player's weapon light
-    this.flash = new THREE.SpotLight(0xfff1d6, 0, 34, 0.42, 0.55, 1.3)
+    this.flash = new THREE.SpotLight(0xfff1d6, 0, 30, 0.5, 0.7, 2)
     this.flash.castShadow = false
     this.world.scene.add(this.flash, this.flash.target)
     this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc15a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
@@ -592,7 +592,7 @@ export class Game {
     this.ui.toast(`${c.def.name} is dead`, '#9a9a9a', 3)
     if (this.phase === 'showdown') {
       const hostiles = this.crew.filter((o) => o.traitor && o.standing)
-      if (!hostiles.length) setTimeout(() => this.ending(this.mode === 'blood' ? 'blood' : 'knife'), 1800)
+      if (!hostiles.length) setTimeout(() => this.ending(this.mode === 'blood' ? 'blood' : 'knife'), 3400)
     }
   }
 
@@ -788,7 +788,7 @@ export class Game {
     // the weapon light rides under the barrel
     this.flash.position.copy(this._v.set(0.12, -0.12, -0.3).applyMatrix4(this.camera.matrixWorld))
     this.flash.target.position.copy(this._w.set(0.02, -0.03, -10).applyMatrix4(this.camera.matrixWorld))
-    this.flash.intensity = 60
+    this.flash.intensity = 26
   }
 
   private updateCamera(real: number, bobRate: number) {
