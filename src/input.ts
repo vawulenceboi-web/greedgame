@@ -83,7 +83,8 @@ export class Input {
       for (const t of Array.from(e.changedTouches)) {
         const target = t.target as HTMLElement
         if (target.closest('.t-btn')) continue
-        if (t.clientX < innerWidth * 0.42 && stickId < 0) {
+        const portrait = innerHeight > innerWidth
+        if ((portrait ? t.clientX < innerWidth * 0.55 && t.clientY > innerHeight * 0.5 : t.clientX < innerWidth * 0.42) && stickId < 0) {
           stickId = t.identifier; sx = t.clientX; sy = t.clientY
           stick.style.left = `${sx}px`; stick.style.top = `${sy}px`; stick.classList.add('on')
           knob.style.transform = 'translate(-50%,-50%)'

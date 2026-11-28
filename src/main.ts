@@ -1,9 +1,20 @@
+import '@fontsource/bangers/latin-400.css'
+import '@fontsource/oswald/latin-400.css'
+import '@fontsource/oswald/latin-600.css'
+import '@fontsource/oswald/latin-700.css'
+import './ui.css'
 import { og } from '@opengamehq/sdk'
 import { Game } from './game'
 import { UI } from './ui'
 import { onProgress } from './assets'
 
 const q = new URLSearchParams(location.search)
+
+// iOS Safari ignores user-scalable=no: stop pinch and double-tap zoom ourselves
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
+let lastTouchEnd = 0
+document.addEventListener('touchend', (e) => { const now = Date.now(); if (now - lastTouchEnd < 320 && !(e.target as HTMLElement).closest('input')) e.preventDefault(); lastTouchEnd = now }, { passive: false })
+document.addEventListener('dblclick', (e) => e.preventDefault())
 
 async function boot() {
   // The platform first: never wait on it, but let it start while we load.
@@ -66,9 +77,13 @@ async function boot() {
   }
   ui.applySettings()
   game.start()
-  let auto = false
-  try { auto = sessionStorage.getItem('greed.autocontinue') === '1'; sessionStorage.removeItem('greed.autocontinue') } catch { /* */ }
-  if (auto) ui.continueRun()
+  let auto = false, retry = false
+  try {
+    auto = sessionStorage.getItem('greed.autocontinue') === '1'; sessionStorage.removeItem('greed.autocontinue')
+    retry = sessionStorage.getItem('greed.retry') === '1'; sessionStorage.removeItem('greed.retry')
+  } catch { /* */ }
+  if (retry) ui.select()
+  else if (auto) ui.continueRun()
   else ui.title()
   if (q.has('skip')) { ui.select() }
 }

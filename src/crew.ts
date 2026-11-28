@@ -283,14 +283,17 @@ export class CrewMate {
     // formation: the loyal stay close; the rest drift; with the bag up the greedy shadow it
     const spread = g.carrying && this.selfish > 0.1 ? 0.55 : 1 + (1 - this.trust) * 0.9
     const slot = this._w.copy(this.slot).multiplyScalar(spread)
+    if (g.camera.aspect < 1) { slot.x *= 0.62; slot.z += 1.6 } // portrait: tighter, further up, still in view
     if (this.intent === 'scout') slot.z = 4 + this.slot.x
     const goal = slot.applyAxisAngle(Y, p.yaw).add(p.position)
     // never stand in your line of fire: out to the side of where the camera points
     const fx = Math.sin(g.camYaw), fz = Math.cos(g.camYaw)
     const rx = goal.x - p.position.x, rz = goal.z - p.position.z
     const ahead = rx * fx + rz * fz, side = rx * fz - rz * fx
-    if (ahead > 0 && Math.abs(side) < ahead * 0.36 + 1.2) {
-      const s = (side >= 0 ? 1 : -1) * (ahead * 0.36 + 1.6)
+    const narrow = g.camera.aspect < 1
+    const cone = narrow ? 0.2 : 0.36, pad = narrow ? 0.8 : 1.2
+    if (ahead > 0 && Math.abs(side) < ahead * cone + pad) {
+      const s = (side >= 0 ? 1 : -1) * (ahead * cone + pad + 0.4)
       goal.x = p.position.x + fx * ahead + fz * s
       goal.z = p.position.z + fz * ahead - fx * s
     }

@@ -51,6 +51,7 @@ export class Game {
   hackSpot = new THREE.Vector3(1.4, 0, -77.0)
   hacker: CrewMate | null = null
   hackProgress = 0
+  private hurtT = 0
   private vaultHorde = false
   hackTime = 45
   bag = 0
@@ -90,6 +91,9 @@ export class Game {
   private cineT = 0
   private _v = new THREE.Vector3()
   private _w = new THREE.Vector3()
+  private _u = new THREE.Vector3()
+  private _t = new THREE.Vector3()
+  private _s = new THREE.Vector3()
   private _q = new THREE.Quaternion()
   private flash!: THREE.SpotLight
   firstFrame: (() => void) | null = null
@@ -588,7 +592,7 @@ export class Game {
       if (!pr.endings.includes(id)) pr.endings.push(id)
       if (deathEnd) pr.deaths++
     })
-    if (!deathEnd) save.clearRun()
+    save.clearRun()
     this.phase = 'ending'
     this.fpsActive = false
     this.player.root.visible = this.player.alive || true
@@ -603,7 +607,7 @@ export class Game {
     const eye = id === 'overrun' ? this.player.position.clone().add(new THREE.Vector3(2.5, 2.2, 2.5)) : new THREE.Vector3(POINTS.van.x + 9, 1.6, POINTS.van.z + 5)
     const at = id === 'overrun' ? this.player.position.clone().add(new THREE.Vector3(0, 0.4, 0)) : new THREE.Vector3(POINTS.van.x + 2, 1, POINTS.van.z)
     const img = this.snap(eye, at, e.tone === 'red' ? 0.35 : 0)
-    this.ui.ending(e, take, this.stats, img, standingLoyal.length, rows, profile, deathEnd && !!save.run())
+    this.ui.ending(e, take, this.stats, img, standingLoyal.length, rows, profile, deathEnd)
     this.audio.voice(`end_${e.id}`)
     this.cinematic = (t) => {
       this.camera.position.lerpVectors(eye, at, Math.min(0.4, t * 0.02))
@@ -636,6 +640,7 @@ export class Game {
     if (target === this.player) {
       if (!this.player.alive) return
       this.player.hp -= q.damage * (this.difficulty * 0.9 + 0.1)
+      this.hurtT = 0
       this.player.hitFlash = 1
       this.ui.damage()
       this.shake = 0.35
@@ -705,15 +710,17 @@ export class Game {
     p.stanceYaw = 0
     p.aimPitch = 0
     p.play('dying', 0.15, { once: true })
-    this.ui.stamp('ELIMINATED', this.killedByCrew ? 'Shot by your own crew' : 'The dead got you', 'red')
-    this.audio.play('stamp', { volume: 1 })
+    save.clearRun() // no refreshing your way out of it
+    // the long fall: slow motion, the colour drains, the sound sinks, then the word
+    this.slowmoT = 3.2
+    this.ui.eliminated(this.killedByCrew ? 'Shot by your own crew' : this.carrying ? 'The dead got you. And the money.' : 'The dead got you')
+    this.audio.eliminated()
     p.root.visible = true
     this.fpsActive = false
     this.phase = 'dead'
     this.deadT = 0
     this.input.enabled = false
     this.audio.footsteps('')
-    this.audio.ui('sting')
     if (this.carrying) this.fx.bills(p.position, 20)
   }
 
@@ -732,7 +739,7 @@ export class Game {
       const p = this.player.position
       this.camera.position.lerp(this._v.set(p.x + 1.5, 4 + this.deadT * 0.6, p.z + 2.5), real * 1.5)
       this.camera.lookAt(p.x, 0.5, p.z)
-      if (this.deadT > 3.5) this.ending(this.mode === 'blood' ? 'greedkills' : this.mode === 'knife' || this.killedByCrew ? 'betrayed' : 'overrun')
+      if (this.deadT > 5.4) this.ending(this.mode === 'blood' ? 'greedkills' : this.mode === 'knife' || this.killedByCrew ? 'betrayed' : 'overrun')
     }
     for (const c of this.crew) if (this.phase !== 'title' && this.phase !== 'select') c.update(dt, this)
     if (this.phase === 'choice' || this.phase === 'ending') {
@@ -800,6 +807,29 @@ export class Game {
     this.camPitch = THREE.MathUtils.clamp(this.camPitch - inp.mouseDY * inp.sensitivity * this.sensitivity * (this.aimBlend > 0.5 ? 0.6 : 1), -0.75, 0.55)
     if (inp.down('ArrowLeft')) this.camYaw += real * 2.2
     if (inp.down('ArrowRight')) this.camYaw -= real * 2.2
+    // catch your breath: out of their reach for 5 s, you come back to 70
+    this.hurtT += real
+    if (this.hurtT > 5 && p.hp < 70) p.hp = Math.min(70, p.hp + real * 7)
+    // touch aim assist: the crosshair leans onto a zombie close to it (phones only)
+    if (inp.touch && (inp.lmb || inp.rmb)) {
+      const cam = this.camera, f = cam.getWorldDirection(this._u)
+      let best: Zombie | null = null, bestDot = Math.cos(0.12)
+      for (const z of this.horde.list) {
+        if (!z.a.alive || !z.a.root.visible) continue
+        const c = z.a.chestWorld(this._t)
+        const d = c.distanceTo(cam.position)
+        if (d > 38) continue
+        const dot = this._s.subVectors(c, cam.position).divideScalar(d).dot(f)
+        if (dot > bestDot) { bestDot = dot; best = z }
+      }
+      if (best) {
+        const c = best.a.chestWorld(this._t).sub(cam.position)
+        const wantYaw = Math.atan2(c.x, c.z), wantPitch = Math.atan2(c.y, Math.hypot(c.x, c.z))
+        let dy = wantYaw - this.camYaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2
+        const k = Math.min(1, real * 6)
+        this.camYaw += dy * k; this.camPitch += (wantPitch - this.camPitch) * k * 0.7
+      }
+    }
     // recoil recovers
     this.camPitch += this.recoil * real * 10
     this.recoil *= Math.max(0, 1 - real * 12)
@@ -931,7 +961,10 @@ export class Game {
     if (this.shake > 0) { this.shake -= real; cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.12, (Math.random() - 0.5) * this.shake * 0.12, 0)) }
     cam.lookAt(cam.position.clone().add(f))
     cam.updateMatrixWorld()
-    const fov = THREE.MathUtils.lerp(72, 52, this.aimBlend)
+    // portrait phones: keep a usable side-to-side view instead of a letterbox slit
+    const asp = cam.aspect
+    const base = asp < 1 ? Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / asp))) : 72
+    const fov = THREE.MathUtils.lerp(base, base * 0.72, this.aimBlend)
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
 

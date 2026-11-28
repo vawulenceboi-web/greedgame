@@ -350,6 +350,18 @@ export class UI {
     if (p !== null) { ($('.bar i', el) as HTMLElement).style.width = `${Math.min(1, p) * 100}%`; const t = el.querySelector('label'); if (t) t.textContent = `CRACKING THE VAULT · ${Math.floor(Math.min(1, p) * 100)}%` }
   }
 
+  /** Grey-out, the word, then black. Cleared when the ending screen takes over. */
+  eliminated(sub: string) {
+    document.getElementById('wasted')?.remove()
+    document.getElementById('game-canvas')?.classList.add('wasted')
+    document.getElementById('hud')?.classList.add('gone')
+    this.root.insertAdjacentHTML('beforeend', `<div id="wasted"><div class="w-word">ELIMINATED</div><div class="w-sub">${esc(sub)}</div><div class="w-black"></div></div>`)
+  }
+  clearEliminated() {
+    document.getElementById('wasted')?.remove()
+    document.getElementById('game-canvas')?.classList.remove('wasted')
+  }
+
   hitmarker(head: boolean) {
     const el = document.getElementById('hitmark')
     if (!el) return
@@ -434,6 +446,7 @@ export class UI {
 
   // ---------------------------------------------------------------- ending page
   ending(e: Ending, take: number, st: Game['stats'], img: string, survivors: number, rows: { label: string; amount: number }[], pr: Profile, canRetry: boolean) {
+    this.clearEliminated()
     const found = pr.endings
     const acc = st.shots ? Math.round(st.hits / st.shots * 100) : 0
     const mm = Math.floor(st.time / 60), ss = Math.floor(st.time % 60)
@@ -452,11 +465,12 @@ export class UI {
           </div>
           <div id="rank" class="rank">${pr.best ? `Best take in this browser: ${money(pr.best)}` : ''}</div>
           <div class="end-list">${Object.values(ENDINGS).map((x) => `<span class="${found.includes(x.id) ? 'got' : ''}">${found.includes(x.id) ? esc(x.title) : '? ? ?'}</span>`).join('')}</div>
-          <div class="menu">${canRetry ? '<button class="btn big" data-a="retry">RETRY FROM CHECKPOINT</button>' : ''}<button class="btn ${canRetry ? '' : 'big'}" data-a="again">${canRetry ? 'NEW GAME' : 'PLAY AGAIN'}</button></div>
+          <div class="menu">${canRetry ? '<button class="btn big" data-a="retry">RETRY</button>' : ''}<button class="btn ${canRetry ? '' : 'big'}" data-a="again">${canRetry ? 'NEW GAME' : 'PLAY AGAIN'}</button></div>
         </div>
       </div>`, 'ending')
     s.querySelector('[data-a=again]')!.addEventListener('click', () => { save.clearRun(); location.reload() })
-    s.querySelector('[data-a=retry]')?.addEventListener('click', () => { try { sessionStorage.setItem('greed.autocontinue', '1') } catch { /* */ } location.reload() })
+    // retry = from the top: pick a crew and go again. No checkpoint, no second chance.
+    s.querySelector('[data-a=retry]')?.addEventListener('click', () => { save.clearRun(); try { sessionStorage.setItem('greed.retry', '1') } catch { /* */ } location.reload() })
     // count the money in, line by line
     const lines = [...s.querySelectorAll<HTMLElement>('.lr')]
     let running = 0

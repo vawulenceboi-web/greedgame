@@ -109,6 +109,12 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/bangers':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/oswald':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@opengamehq/sdk':
         specifier: ^0.5.1
         version: 0.5.1
@@ -286,6 +292,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/bangers@5.3.0':
+    resolution: {integrity: sha512-tSRpmWwkqrO9PCqo9wjA/99/5sLOIWm5cf51G3ooEHd8qZus8sVSSJoWp/7EvM5rIgZMjKRG6XtY9yeisKxE7g==}
+
+  '@fontsource/oswald@5.3.0':
+    resolution: {integrity: sha512-16r2aHActe0pH+9FLdk/74/YxXM7HpGak05kAzx3RvSToiJwGvyhv6GvckPz+YuZmvL1nxWbEop2jAXRcXYPRg==}
 
   '@opengamehq/sdk@0.5.1':
     resolution: {integrity: sha512-FKmHZiAKcj0wIMqoQodABf9ICQnjGhu5mmhuGTBT6rlAVF2vCUo4TAsLUqJC/mp/EQTEsz1KbcEFs+zWaDsTUg==}
@@ -719,6 +731,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@fontsource/bangers@5.3.0': {}
+
+  '@fontsource/oswald@5.3.0': {}
 
   '@opengamehq/sdk@0.5.1': {}
 

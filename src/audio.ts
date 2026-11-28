@@ -32,6 +32,7 @@ export class Audio {
   private currentMusic: Music = ''
   private voiceEl: HTMLAudioElement | null = null
   private duck = 1
+  private lp: BiquadFilterNode | null = null
 
   async init() {
     if (this.ctx) return
@@ -41,7 +42,8 @@ export class Audio {
     this.master = c.createGain()
     const comp = c.createDynamicsCompressor()
     comp.threshold.value = -12; comp.ratio.value = 4
-    this.master.connect(comp).connect(c.destination)
+    this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 22000; this.lp.Q.value = 0.7
+    this.master.connect(this.lp).connect(comp).connect(c.destination)
     this.sfx = c.createGain(); this.sfx.connect(this.master)
     this.music = c.createGain(); this.music.gain.value = 0.5; this.music.connect(this.master)
     this.voiceBus = c.createGain(); this.voiceBus.gain.value = 1.15; this.voiceBus.connect(this.master)
@@ -185,6 +187,29 @@ export class Audio {
   voice(_key: string): Promise<void> { return Promise.resolve() }
 
   setTension(level: number) { this.musicTarget = level }
+
+  /** You're gone: everything sinks under a low-pass, one deep hit, two slow heartbeats, then near-silence. */
+  eliminated() {
+    const c = this.ctx
+    if (!c || !this.lp) return
+    const t = c.currentTime
+    this.lp.frequency.cancelScheduledValues(t)
+    this.lp.frequency.setValueAtTime(this.lp.frequency.value, t)
+    this.lp.frequency.exponentialRampToValueAtTime(260, t + 1.4)
+    this.duck = 0.12
+    this.footsteps('')
+    this.play('explosion', { volume: 0.9, rate: 0.42 })
+    this.play('heartbeat', { volume: 1, rate: 0.8, delay: 0.9, duration: 0.9 })
+    this.play('heartbeat', { volume: 0.7, rate: 0.7, delay: 2.4, duration: 0.9 })
+  }
+  /** Back to normal hearing (retry, new run). */
+  recover() {
+    const c = this.ctx
+    if (!c || !this.lp) return
+    this.lp.frequency.cancelScheduledValues(c.currentTime)
+    this.lp.frequency.setTargetAtTime(22000, c.currentTime, 0.3)
+    this.duck = 1
+  }
 
   update(dt: number, hpFrac: number, fireDist: number) {
     const c = this.ctx

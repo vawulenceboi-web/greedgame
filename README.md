@@ -45,7 +45,7 @@ The run has four acts, each opened with an inked comic panel.
 4. **Decide at the van.** *Split it*, and anyone whose greed outweighs their loyalty may turn on you.
    *Betray them*, and you fight all of them for every dollar.
 
-If the zombies eat you, you are **ELIMINATED**. You can retry from the last checkpoint.
+If the zombies eat you, you are **ELIMINATED**, and that run is over. **RETRY** starts again from picking your crew: no checkpoint, no second chance.
 
 The end screen is a ledger: it counts what you found, what the bites cost you, what you paid the crew
 and what you kept, with coin and cash-counter sounds, and submits your take to the jam leaderboard.
@@ -166,7 +166,8 @@ Endings you've found are remembered on the title screen.
 Everything is saved **in your browser only** (localStorage). There is no account and nothing is sent to a server.
 
 - **Run checkpoints**: leaving the start, vault open, money taken. Saved with crew health, loyalty and
-  state, your ammo, the bag, pickups used and drums blown. **CONTINUE** on the title screen picks it up.
+  state, your ammo, the bag, pickups used and drums blown. **CONTINUE** on the title screen picks it up
+  after a closed tab or a refresh. Dying wipes it: a failed run is gone.
 - **Settings**: volume, music, sensitivity, subtitles.
 - **Profile**: runs, kills, headshots, deaths, best take, total taken, endings found.
 

@@ -104,9 +104,9 @@ export class Horde {
     q.flank = Math.random() * 2 - 1
     q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.hopT = 0; q.noiseGoal = null; q.scentT = 4 + Math.random() * 8
     const diff = this.g.difficulty
-    if (q.type === 'walker') { a.maxHp = 90; q.speed = 1.5 + Math.random() * 0.8; q.damage = 11 }
-    if (q.type === 'runner') { a.maxHp = 70; q.speed = 4.3 + Math.random() * 0.9; q.damage = 9 }
-    if (q.type === 'brute') { a.maxHp = 320; q.speed = 1.6; q.damage = 24 }
+    if (q.type === 'walker') { a.maxHp = 90; q.speed = 1.5 + Math.random() * 0.8; q.damage = 8 }
+    if (q.type === 'runner') { a.maxHp = 70; q.speed = 4.3 + Math.random() * 0.9; q.damage = 6 }
+    if (q.type === 'brute') { a.maxHp = 320; q.speed = 1.6; q.damage = 18 }
     if (q.type === 'turned') { a.maxHp = 75; q.speed = 1.1 + Math.random() * 0.5; q.damage = 10 }
     a.maxHp *= diff
     a.hp = a.maxHp

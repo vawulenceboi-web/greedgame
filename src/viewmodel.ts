@@ -148,7 +148,7 @@ export class Viewmodel {
   }
 
   render(renderer: THREE.WebGLRenderer, aspect: number) {
-    if (Math.abs(this.camera.aspect - aspect) > 1e-3) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix() }
+    if (Math.abs(this.camera.aspect - aspect) > 1e-3) { this.camera.aspect = aspect; this.camera.fov = aspect < 1 ? 80 : 58; this.camera.updateProjectionMatrix() }
     const auto = renderer.autoClear
     renderer.autoClear = false
     renderer.clearDepth()
