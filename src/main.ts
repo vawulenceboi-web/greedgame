@@ -66,5 +66,20 @@ async function boot() {
   if (q.has('skip')) { ui.select() }
 }
 
+/** Phones and tablets: GREED needs a mouse and keyboard, so don't load 40MB of 3D they can't play. */
+const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+function desktopOnly() {
+  const app = document.getElementById('app')!
+  app.innerHTML = `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#120d0a;color:#f3e6c8;font-family:Impact,'Arial Black',sans-serif;text-align:center">
+    <div style="max-width:420px;border:4px solid #f3e6c8;padding:28px 22px;background:#1d1510;box-shadow:8px 8px 0 #b3261e">
+      <div style="font-size:44px;letter-spacing:2px;color:#e8b830">GREED</div>
+      <div style="font-size:18px;margin:4px 0 18px">THE LAST FORTUNE</div>
+      <div style="font-family:Georgia,serif;font-size:17px;line-height:1.5">A first-person zombie heist for <b>desktop</b>.<br>You'll need a mouse and keyboard.<br><br>Open this link on a laptop or PC to play.</div>
+      <button id="anyway" style="margin-top:22px;background:none;border:0;color:#a99a80;font:14px Georgia,serif;text-decoration:underline">Try anyway</button>
+    </div></div>`
+  document.getElementById('anyway')!.onclick = () => { app.innerHTML = ''; boot() }
+}
+
 if (q.has('debug')) import('./debug').then((m) => m.debugView(q.get('debug') || 'chars'))
+else if (touchOnly && !q.has('force')) desktopOnly()
 else boot()
