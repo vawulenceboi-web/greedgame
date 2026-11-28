@@ -101,10 +101,12 @@ export class Game {
     return c
   }
 
+  private input0Touch() { return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window }
+
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     const r = this.renderer
-    r.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    r.setPixelRatio(Math.min(devicePixelRatio, this.input0Touch() ? 1 : 1.5))
     r.shadowMap.enabled = true
     r.shadowMap.type = THREE.PCFShadowMap
     r.toneMapping = THREE.ACESFilmicToneMapping
@@ -320,7 +322,7 @@ export class Game {
     this.input.enabled = true
     this.input.lock()
     this.ui.objective('Reach the Reserve Vault')
-    this.ui.toast('Click to aim the camera · WASD move · Shift sprint · RMB aim · LMB fire · R reload · E use', '#d8c9a0', 7)
+    this.ui.toast(this.input.touch ? 'Left thumb: move · drag right side: look · FIRE (drag it to aim while shooting) · AIM · R reload · USE' : 'Click to aim the camera · WASD move · Shift sprint · RMB aim · LMB fire · R reload · E use', '#d8c9a0', 7)
     this.checkpoint('street')
   }
 
@@ -792,7 +794,8 @@ export class Game {
     if (inp.down('KeyS') || inp.down('ArrowDown')) mz -= 1
     if (inp.down('KeyA')) mx += 1
     if (inp.down('KeyD')) mx -= 1
-    const moving = mx !== 0 || mz !== 0
+    if (inp.moveX || inp.moveZ) { mx = -inp.moveX; mz = inp.moveZ }
+    const moving = Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05
     const reloading = this.reloadT > 0
     const aiming = inp.rmb && !reloading
     const sprint = (inp.down('ShiftLeft') || inp.down('ShiftRight')) && mz > 0 && !aiming
@@ -805,6 +808,7 @@ export class Game {
     let speed = sprint ? 5.7 : aiming ? 2.1 : 3.3
     if (this.carrying) speed *= 0.92
     if (!moving) speed = 0
+    speed *= Math.min(1, Math.hypot(mx, mz))
     p.position.addScaledVector(dir, speed * dt)
     this.world.collide(p.position, p.radius)
     p.speedNow = speed
@@ -1016,7 +1020,7 @@ export class Game {
     // revive a downed crewmate (hold E)
     const downed = this.crew.find((c) => c.state === 'downed' && c.a.position.distanceTo(p.position) < 2)
     if (downed) {
-      prompt = `Hold E · Revive ${downed.def.name}`
+      prompt = `Hold ${this.input.touch ? 'USE' : 'E'} · Revive ${downed.def.name}`
       const medic = this.crew.some((c) => c.def.perk === 'medic' && c.standing)
       if (inp.down('KeyE')) {
         downed.reviveProgress += dt / (medic ? 1.5 : 2.8)
@@ -1028,7 +1032,7 @@ export class Game {
       this.dangerBoost = Math.max(0, (20 - p.position.z) / 120)
       this.audio.setTension(0.3 + this.dangerBoost)
       if (!prompt && p.position.distanceTo(POINTS.bunker) < 5) {
-        prompt = 'E · Crack the vault'
+        prompt = `${this.input.touch ? 'USE' : 'E'} · Crack the vault`
         if (inp.hit('KeyE')) this.startHack()
       }
     } else if (this.phase === 'hack') {
@@ -1043,12 +1047,12 @@ export class Game {
     } else if (this.phase === 'loot') {
       if (this.world.vaultOpen > 0 && this.world.vaultOpen < 1) this.world.vaultOpen = Math.min(1, this.world.vaultOpen + dt * 0.4)
       if (!prompt && p.position.distanceTo(POINTS.vaultInside) < 2.4) {
-        prompt = 'E · Take the money'
+        prompt = `${this.input.touch ? 'USE' : 'E'} · Take the money`
         if (inp.hit('KeyE')) this.takeMoney()
       }
     } else if (this.phase === 'escape') {
       if (!prompt && p.position.distanceTo(POINTS.van) < 5.5) {
-        prompt = 'E · Load the van'
+        prompt = `${this.input.touch ? 'USE' : 'E'} · Load the van`
         if (inp.hit('KeyE')) { this.ui.prompt(null); this.reachVan(); return }
       }
     }

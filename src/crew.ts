@@ -448,7 +448,7 @@ export class CrewMate {
     this.a.play('dying', 0.2, { once: true })
     this.a.stanceYaw = 0
     this.bark(g, 'down')
-    g.ui.toast(`${this.def.name} is down! Hold E to revive`, '#e05a4a')
+    g.ui.toast(`${this.def.name} is down! Hold ${g.input.touch ? 'USE' : 'E'} to revive`, '#e05a4a')
   }
 
   revive(g: Game, by?: CrewMate) {
