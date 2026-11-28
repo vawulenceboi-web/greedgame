@@ -66,12 +66,12 @@ and what you kept, with coin and cash-counter sounds, and submits your take to t
 | Pause | **Esc** |
 
 ### Phone / tablet
-Hold the phone **sideways** (landscape).
+Hold the phone **upright** (portrait); sideways works too. Phones are for playing for fun: the jam judges the desktop version.
 
 | Action | Touch |
 |---|---|
-| Move | Put your **left thumb** anywhere on the left side and drag (a stick appears under it) |
-| Look | **Drag** anywhere on the right side |
+| Move | Put your **left thumb** in the lower-left of the screen and drag (a stick appears under it) |
+| Look | **Drag** anywhere else on the screen |
 | Fire | Hold **FIRE**. Keep dragging on it to steer while you shoot |
 | Aim | Tap **AIM** (tap again to stop) |
 | Sprint | Tap **RUN** (tap again to stop) |
@@ -265,7 +265,7 @@ Add these to the URL:
 | `?skip` | jump straight to crew select |
 
 For automated tests, the running game is exposed as `window.__game`, with a frame counter in
-`window.__frames`. The game was tested with Playwright (desktop and an emulated iPhone in landscape):
+`window.__frames`. The game was tested with Playwright (desktop and an emulated iPhone upright and sideways):
 crew select, the street, vault, loot, escape, both choices at the van, the ledger, save and continue, and
 touch movement, look, fire and pause.
 
