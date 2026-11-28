@@ -93,6 +93,7 @@ export class Game {
   private flash!: THREE.SpotLight
   firstFrame: (() => void) | null = null
   killedByCrew = false
+  bunkerPos = POINTS.bunker
   sensitivity = 1
   debugCounts() {
     const c: Record<string, number> = {}
@@ -141,7 +142,7 @@ export class Game {
     await this.vm.load()
     const [player] = await Promise.all([
       Actor.create('m_soldier', 'player', {}, 'ak47'),
-      this.horde.create({ walker: 16, brute: 3, turned: 9 }),
+      this.horde.create({ walker: 18, brute: 4, turned: 10 }),
       Promise.all(CREW.map(async (def) => { const a = await Actor.create(def.model, 'crew', {}, def.gun); this.candidates.push({ def, a }) })),
       loadGLB('props/duffel.glb').then((d) => { this.duffel = d.clone(true) }),
     ])

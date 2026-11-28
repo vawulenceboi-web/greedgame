@@ -45,6 +45,11 @@ Walk/run/idle, rifle, fighting and reaction takes retargeted onto the Rocketbox 
 | marina_tower.glb | [Paraguay office building](https://sketchfab.com/3d-models/paraguay-office-building-edifico-el-productor-1b6d1a8d593a434a80d360886c24abba) | Robal | CC BY 4.0 |
 | office_block.glb | [Low rise wall to wall office building](https://sketchfab.com/3d-models/low-rise-wall-to-wall-office-building-2dd3bdd5e0724eb1b1025a922fa754cf) | aitortilla01 | CC BY 4.0 |
 | office_midrise.glb | [Mid rise wall to wall office building](https://sketchfab.com/3d-models/mid-rise-wall-to-wall-office-building-4d2c3f3450ef4e849056b88b49873ce2) | aitortilla01 | CC BY 4.0 |
+| oldbuilding.glb | [Old Building - Lowpoly](https://sketchfab.com/3d-models/old-building-lowpoly-1f304c6e56324c19955a18aa79b15b9f) | Frid.blend | CC BY 4.0 |
+| abandoned_block.glb | [Abandoned building](https://sketchfab.com/3d-models/abandoned-building-1aa481727ca54c59834a4f311b43e0cd) | Federico Paredes | CC BY 4.0 |
+| soviet.glb | [Low Poly - Soviet Apartment Building](https://sketchfab.com/3d-models/low-poly-soviet-apartment-building-8k-05229ac1d1f94e6c8cacaad91110c602) | Colin.Greenall | CC BY 4.0 |
+| towerblock.glb | [Low Poly - Asian Tower Block](https://sketchfab.com/3d-models/low-poly-asian-tower-block-694adf5094fa41f99a245ed822293f47) | Colin.Greenall | CC BY 4.0 |
+| ruin.glb | [Low poly ruined building](https://sketchfab.com/3d-models/low-poly-ruined-building-08081e17536548dfa6fafb98e0b5b3bd) | David SEVE | CC BY 4.0 |
 | office_stone.glb | [Realistic LowPoly Gameready Building](https://sketchfab.com/3d-models/realistic-lowpoly-gameready-building-4k-pbr-a891fd040a3a42989952267dc6be5b66) | abhayexe | Sketchfab Free Standard |
 
 ## Bunker — `public/assets/bunker/`

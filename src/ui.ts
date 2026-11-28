@@ -161,7 +161,7 @@ export class UI {
           <li><b>People</b>: Microsoft Rocketbox Avatar Library (MIT).</li>
           <li><b>Guns</b>: AK-47 by Vlasov Daniil, MP5 by José Luis Ruiz, Remington 870 by Jamie McFarlane (CC BY 4.0).</li>
           <li><b>Vehicles</b>: arcoma330, Alvin.Woodly, Armored Wave, Merc_TV, tonielpro520, Polyowlstudios (CC BY 4.0).</li>
-          <li><b>Buildings</b>: rajibkc, Robal, aitortilla01 (CC BY 4.0), abhayexe.</li>
+          <li><b>Buildings</b>: rajibkc, Robal, aitortilla01, Frid.blend, Federico Paredes, Colin.Greenall, David SEVE (CC BY 4.0), abhayexe.</li>
           <li><b>Bunker</b>: TampaJoey · <b>Cash pile</b>: 3D Crackhouse · <b>Abandoned sedans</b>: Rashad Ibrahimli (Sketchfab, CC BY 4.0).</li>
           <li><b>Props & textures</b>: Poly Haven (CC0), AMINE (duffel, CC BY). <b>Fire & smoke</b>: hg8d, dennish2010 (CC BY).</li>
           <li>Built with three.js.</li>

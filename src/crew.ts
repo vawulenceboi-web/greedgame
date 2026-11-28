@@ -207,6 +207,10 @@ export class CrewMate {
       const tp = this.target!.a.position
       const yawT = Math.atan2(tp.x - a.position.x, tp.z - a.position.z)
       a.yaw = turnTo(a.yaw, yawT, dt * 7)
+      // tilt the rifle onto the target's chest
+      const tc = this.target!.a.chestWorld(this._w), mc = a.chestWorld(new THREE.Vector3())
+      const pitch = Math.atan2(tc.y - mc.y, Math.hypot(tc.x - mc.x, tc.z - mc.z))
+      a.aimPitch += (THREE.MathUtils.clamp(pitch, -0.6, 0.5) - a.aimPitch) * Math.min(1, dt * 8)
       this.alignStance(dt)
       const facing = Math.abs(angleDiff(a.yaw, yawT)) < 0.25
       if (speed > 0.5) {
@@ -216,6 +220,7 @@ export class CrewMate {
       if (facing && this.fireT <= 0) this.shoot(g, gun)
     } else {
       a.stanceYaw *= 1 - Math.min(1, dt * 4)
+      a.aimPitch *= 1 - Math.min(1, dt * 4)
       if (speed > 0.3) {
         a.yaw = turnTo(a.yaw, Math.atan2(toGoal.x, toGoal.z), dt * 8)
         a.play(speed > 3.5 ? 'rifleRun' : 'rifleWalk', 0.3, { timeScale: speed > 3.5 ? speed / 4.8 : speed / 1.3 })

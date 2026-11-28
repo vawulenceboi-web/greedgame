@@ -8,6 +8,8 @@ const TURNED_MODELS = ['m_prisoner', 'm_tee', 'm_denim', 'm_shorts', 'm_track', 
 const SPAWNS: [number, number][] = [
   [0, 84], [-6, 84], [6, 84], [0, -94], [-20, -92], [20, -92], [-56, 0], [56, 0], [56, -5], [-56, 6],
   [0, 30], [0, -30], [26, 0], [-26, 0], [44, 2], [-44, -6], [0, 50], [0, -50], [-24, -82], [24, -82], [0, 10], [0, -12],
+  // the bunker plaza: they come out of every alley
+  [-12, -70], [12, -70], [-12, -96], [12, -96], [-10, -64], [10, -64], [-8, -80], [8, -82],
 ]
 
 export class Zombie {
@@ -43,6 +45,8 @@ export class Horde {
   spawnT = 0
   target = 0
   kills = 0
+  nearBunker = false
+  rage = 0
   frozen = false
   private _v = new THREE.Vector3()
   private _w = new THREE.Vector3()
@@ -114,7 +118,7 @@ export class Horde {
     const fwd = this._v.set(0, 0, -1).applyQuaternion(cam.quaternion)
     const options = SPAWNS.filter(([x, z]) => {
       const d = Math.hypot(x - p.x, z - p.z)
-      if (d < 26 || d > 70) return false
+      if (d < (this.nearBunker ? 18 : 26) || d > 70) return false
       const dir = this._w.set(x - p.x, 0, z - p.z).normalize()
       return dir.dot(fwd) < 0.55 || d > 45
     })
@@ -157,12 +161,17 @@ export class Horde {
     if (!this.frozen) {
       this.spawnT -= dt
       const alive = this.alive.length
-      if (this.spawnT <= 0 && alive < this.target) {
-        this.spawnT = g.phase === 'escape' ? 0.5 : g.phase === 'hack' ? 0.9 : 2.2
+      const target = Math.min(this.list.length, this.target + Math.round(this.rage * 8))
+      if (this.spawnT <= 0 && alive < target) {
+        this.spawnT = (g.phase === 'escape' ? 0.5 : g.phase === 'hack' ? 0.7 : 2.2) * (1 - this.rage * 0.5)
         const r = Math.random()
-        this.spawnOffscreen(r < 0.08 + g.dangerBoost * 0.08 ? 'brute' : r < 0.3 ? 'runner' : undefined)
+        this.spawnOffscreen(r < 0.08 + g.dangerBoost * 0.08 + this.rage * 0.08 ? 'brute' : r < 0.3 + this.rage * 0.15 ? 'runner' : undefined)
       }
     }
+    // the closer to the bunker, the thicker and hungrier they get
+    const bz = g.player.position.distanceTo(g.bunkerPos)
+    this.nearBunker = bz < 45
+    this.rage = THREE.MathUtils.clamp(1 - (bz - 10) / 60, 0, 1)
     const targets = g.targetsForZombies()
     for (const q of this.list) {
       const a = q.a
@@ -213,7 +222,7 @@ export class Horde {
         } else if (!a.busy) {
           let speed = q.speed
           // frenzy: once they're close and can see you, they stop shambling
-          if (dist < 15) speed *= q.type === 'brute' ? 1.2 : q.type === 'runner' ? 1.1 : 1.45
+          if (dist < 15) speed *= (q.type === 'brute' ? 1.2 : q.type === 'runner' ? 1.1 : 1.45) + this.rage * 0.25
           if (q.staggerT > 0) { q.staggerT -= dt; speed *= 0.25 }
           q.lungeCD -= dt
           if (q.type !== 'brute' && dist > 1.4 && dist < 3.4 && q.lungeCD <= 0) { q.lungeT = 0.38; q.lungeCD = 2.2 + Math.random() * 1.5; g.audio.groan(a.position, 'attack', q.pitch) }

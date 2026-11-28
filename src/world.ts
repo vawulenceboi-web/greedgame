@@ -76,7 +76,7 @@ export class World {
       g.fillStyle = grd; g.fillRect(0, 0, 64, 64)
     })
     onStep?.()
-    await Promise.all([this.buildings(), this.bunker(), this.props()])
+    await Promise.all([this.buildings(), this.bunker(), this.props(), this.plazaBuildings()])
     onStep?.()
     this.skyline()
     this.dressing()
@@ -244,7 +244,7 @@ export class World {
   }
 
   private async buildings() {
-    const models = ['office_block', 'office_midrise', 'marina_tower', 'apapa_hall', 'office_stone']
+    const models = ['office_block', 'oldbuilding', 'office_midrise', 'abandoned_block', 'marina_tower', 'soviet', 'apapa_hall', 'towerblock', 'office_stone', 'ruin']
     const srcs = await Promise.all(models.map((m) => loadGLB(`buildings/${m}.glb`)))
     // rows: [side, z start, z end]; facades face the avenue
     const rows: { x0: number; dir: number; z0: number; z1: number }[] = [
@@ -253,8 +253,8 @@ export class World {
       { x0: -13.2, dir: -1, z0: 14, z1: 84 },
       { x0: -13.2, dir: -1, z0: -60, z1: -14 },
     ]
-    const widths = [17, 15, 20, 22, 16]
-    const depths = [16, 16, 18, 20, 16]
+    const widths = [17, 14, 15, 13, 20, 22, 22, 13, 16, 16]
+    const depths = [16, 14, 16, 13, 18, 14, 20, 13, 16, 14]
     let k = 0
     for (const row of rows) {
       let z = row.z0
@@ -299,6 +299,30 @@ export class World {
     }
   }
 
+  /** Real buildings boxing in the bunker plaza, so the last stand happens somewhere. */
+  private async plazaBuildings() {
+    const names = ['soviet', 'abandoned_block', 'oldbuilding', 'towerblock', 'ruin', 'office_stone']
+    const srcs = await Promise.all(names.map((n) => loadGLB(`buildings/${n}.glb`)))
+    const put = (i: number, w: number, cx: number, cz: number, rot: number, faceX: number, faceZ: number, maxH: number) => {
+      const obj = srcs[i % srcs.length].clone(true)
+      const res = this.place(obj, w, 'max', 0, 0, rot, 0, maxH)
+      // push it back so its face sits on the plaza edge
+      const x = cx + faceX * res.w / 2, z = cz + faceZ * res.d / 2
+      res.pivot.position.set(x, 0, z)
+      this.shade(obj, { darken: 0.8, tint: this.buildingTint(i + 40) })
+      this.boxes.push({ minX: x - res.w / 2, maxX: x + res.w / 2, minZ: z - res.d / 2, maxZ: z + res.d / 2, h: res.h })
+    }
+    // east and west of the plaza, facing in
+    put(0, 15, 20, -75, -Math.PI / 2, 1, 0, 34)
+    put(1, 14, 20, -91, -Math.PI / 2, 1, 0, 30)
+    put(2, 14, -20, -75, Math.PI / 2, -1, 0, 18)
+    put(3, 13, -20, -91, Math.PI / 2, -1, 0, 40)
+    // behind the bunker, facing the street
+    put(4, 16, -22, -101, 0, 0, -1, 16)
+    put(5, 18, 22, -101, 0, 0, -1, 30)
+    put(0, 14, 0, -104, 0, 0, -1, 38)
+  }
+
   private skyline() {
     // Distant towers with a few lit windows: the dead city on every horizon.
     const tex = canvasTex(128, 256, (g) => {
@@ -339,8 +363,8 @@ export class World {
     }
     fill(36, 60, 28, 90); fill(-60, -36, 28, 90)
     fill(36, 60, -66, -28); fill(-60, -36, -66, -28)
-    fill(32, 62, -100, -66); fill(-62, -32, -100, -66)
-    fill(-20, 20, -110, -99)
+    fill(44, 62, -100, -66); fill(-62, -44, -100, -66)
+    fill(-36, 36, -130, -118)
     fill(-12, 12, 86, 92)
     fill(58, 64, -14, 14)
   }
