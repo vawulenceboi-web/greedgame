@@ -4,9 +4,9 @@ All game code, the level and the gameplay were written for OpenGame Jam #1 (from
 Third-party assets are used under the licences below. Some files were simplified, re-encoded or
 joined (gltf-transform, Blender) for the web.
 
-## People (player, crew, turned civilians) — `public/assets/people/`
+## People (player and crew) — `public/assets/people/`
 Microsoft Rocketbox Avatar Library — https://github.com/microsoft/Microsoft-Rocketbox — MIT License,
-Copyright (c) Microsoft Corporation. The turned civilians are the same avatars re-tinted at runtime.
+Copyright (c) Microsoft Corporation.
 
 ## Motion — `public/assets/anims/clips.json`
 Walk/run/idle, rifle, fighting and reaction takes retargeted onto the Rocketbox skeleton
@@ -76,3 +76,5 @@ Bangers and Oswald (SIL Open Font License), loaded from Google Fonts.
 | smoke.webp | [Smoke Test 30fps](https://sketchfab.com/3d-models/7e9bfda92ea74b5b8cdd186dfeef547a) | hg8d | CC BY 4.0 |
 | flame-sprite.webp, fireburst-sprite.webp | cut from [Fire Animation](https://sketchfab.com/3d-models/ba6315fe80d34b5ba7ff912f5ec71b19) | dennish2010 | CC BY 4.0 |
 | explosion-flipbook.webp | procedural fireball flipbook, the creator's own work | — | Own work |
+| muzzle-flash-sheet.webp | [Machine Gun Muzzle Flash Test effect](https://sketchfab.com/3d-models/machine-gun-muzzle-flash-test-effect-b96c7578853a4fa98c7893aa8f777636) | maxi.ariani | CC BY 4.0 |
+| blood1.webp, blood2.webp | [blood decals psx](https://sketchfab.com/3d-models/blood-decals-psx-d036a3b7b3d24e2d84b06905f3d301fe) (upscaled) | raydev | CC BY 4.0 |

@@ -126,7 +126,7 @@ export class CrewMate {
     if (this.intent === 'desert') { this.deserting(dt, g); return }
 
     // choose a zombie to shoot: the loyal guard you, the selfish guard themselves
-    const range = this.def.perk === 'marksman' ? 45 : gun.kind === 'shotgun' ? 16 : 30
+    const range = this.def.perk === 'marksman' ? 38 : gun.kind === 'shotgun' ? 14 : 24
     this.aimT -= dt
     if (this.aimT <= 0 && this.intent !== 'revive' && this.intent !== 'scavenge') {
       this.aimT = 0.35
@@ -335,8 +335,8 @@ export class CrewMate {
     this.shots++
     // the loyal fire faster when you're in trouble
     const urgency = g.player.hp < 45 && this.trust > 0.6 ? 0.75 : 1
-    this.fireT = 60 / gun.rpm * (gun.kind === 'shotgun' ? 1.6 : 1.4) * urgency
-    if (this.burst > (gun.kind === 'shotgun' ? 1 : 4)) { this.burst = 0; this.fireT += 0.45 + Math.random() * 0.4 }
+    this.fireT = 60 / gun.rpm * (gun.kind === 'shotgun' ? 2 : 2.2) * urgency
+    if (this.burst > (gun.kind === 'shotgun' ? 1 : 3)) { this.burst = 0; this.fireT += 0.9 + Math.random() * 0.8 }
     if (this.shots >= gun.mag) {
       this.shots = 0
       this.reloadT = gun.reload
@@ -347,9 +347,9 @@ export class CrewMate {
     const muzzle = a.muzzleWorld(new THREE.Vector3())
     const aim = z.a.chestWorld(new THREE.Vector3())
     const d = aim.distanceTo(muzzle)
-    const head = this.def.perk === 'marksman' && Math.random() < 0.35
+    const head = this.def.perk === 'marksman' && Math.random() < 0.2
     if (head) z.a.headWorld(aim)
-    const hit = Math.random() < this.def.skill * (1 - d / 70) * g.crewAccuracy
+    const hit = Math.random() < this.def.skill * 0.5 * (1 - d / 40) * g.crewAccuracy
     const end = hit ? aim : aim.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.3) * 1, (Math.random() - 0.5) * 1.5))
     g.fx.muzzle(muzzle, gun.kind === 'shotgun' ? 1.3 : 0.8)
     g.fx.tracer(muzzle, end)
@@ -357,7 +357,7 @@ export class CrewMate {
     g.makeNoise(a.position, 30)
     if (hit) {
       const falloff = gun.kind === 'shotgun' ? Math.max(0.25, 1 - d / 18) * gun.pellets * 0.7 : 1
-      g.horde.damage(z, gun.damage * falloff * g.crewDamage, a.position, head, false)
+      g.horde.damage(z, gun.damage * 0.45 * falloff * g.crewDamage, a.position, head, false)
       g.fx.blood(end, new THREE.Vector3().subVectors(end, muzzle).normalize(), 0.6)
       if (!z.a.alive) {
         this.kills++

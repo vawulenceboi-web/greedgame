@@ -144,7 +144,7 @@ export class Game {
     await this.vm.load()
     const [player] = await Promise.all([
       Actor.create('m_soldier', 'player', {}, 'ak47'),
-      this.horde.create({ walker: 18, brute: 4, turned: 10 }),
+      this.horde.create({ walker: 28, brute: 5, turned: 0 }),
       Promise.all(CREW.map(async (def) => { const a = await Actor.create(def.model, 'crew', {}, def.gun); this.candidates.push({ def, a }) })),
       loadGLB('props/duffel.glb').then((d) => { this.duffel = d.clone(true) }),
     ])
@@ -638,7 +638,7 @@ export class Game {
       return
     }
     const c = this.crew.find((m) => m.a === target)
-    if (c) c.takeDamage(this, q.damage, false)
+    if (c) c.takeDamage(this, q.damage * 1.5, false)
   }
 
   shootActor(target: Actor, dmg: number, from: Actor) {

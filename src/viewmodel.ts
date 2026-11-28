@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { muzzleFlashTexture, randomFlashFrame } from './fx'
 import { loadGLB } from './assets'
 
 type VMAction = 'idle' | 'walk' | 'run' | 'shoot' | 'reload' | 'draw' | 'inspect'
@@ -38,6 +39,7 @@ export class Viewmodel {
   flash: THREE.PointLight
   muzzleLocal = new THREE.Vector3(0, -0.05, -0.8)
   private muzzleSprite!: THREE.Sprite
+  private flashTex!: THREE.Texture
 
   constructor() {
     this.scene.add(this.camera)
@@ -71,13 +73,8 @@ export class Viewmodel {
       const c = clips.find((x) => x.name === name)
       if (c) this.actions.set(k, this.mixer.clipAction(c))
     }
-    const tex = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64
-      const g = c.getContext('2d')!
-      g.translate(32, 32)
-      for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); const r = g.createLinearGradient(0, 0, 30, 0); r.addColorStop(0, 'rgba(255,245,200,1)'); r.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = r; g.beginPath(); g.moveTo(0, -5); g.lineTo(30, 0); g.lineTo(0, 5); g.fill() }
-      return new THREE.CanvasTexture(c)
-    })()
+    const tex = muzzleFlashTexture()
+    this.flashTex = tex
     this.muzzleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }))
     this.muzzleSprite.visible = false
     this.muzzleSprite.scale.setScalar(0.22)
@@ -109,6 +106,7 @@ export class Viewmodel {
     this.flash.intensity = 6
     this.muzzleSprite.visible = true
     this.muzzleSprite.material.rotation = Math.random() * 6
+    randomFlashFrame(this.flashTex)
     this.muzzleSprite.position.lerpVectors(this.hipMuzzle, this.adsMuzzle, this.aim)
   }
 

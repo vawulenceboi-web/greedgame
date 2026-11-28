@@ -37,6 +37,7 @@ export class Zombie {
   checkT = 0
   checkPos = new THREE.Vector3()
   noiseGoal: THREE.Vector3 | null = null
+  scentT = 8
   constructor(public a: Actor, type: ZType) { this.type = type }
 }
 
@@ -96,7 +97,7 @@ export class Horde {
     q.staggerT = 0
     q.pitch = 0.85 + Math.random() * 0.35
     q.flank = Math.random() * 2 - 1
-    q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.noiseGoal = null
+    q.lungeT = 0; q.lungeCD = 1 + Math.random() * 2; q.sideT = 0; q.noiseGoal = null; q.scentT = 4 + Math.random() * 8
     const diff = this.g.difficulty
     if (q.type === 'walker') { a.maxHp = 90; q.speed = 0.9 + Math.random() * 0.6; q.damage = 11 }
     if (q.type === 'runner') { a.maxHp = 70; q.speed = 3.3 + Math.random() * 0.7; q.damage = 9 }
@@ -163,7 +164,7 @@ export class Horde {
       const alive = this.alive.length
       const target = Math.min(this.list.length, this.target + Math.round(this.rage * 8))
       if (this.spawnT <= 0 && alive < target) {
-        this.spawnT = (g.phase === 'escape' ? 0.5 : g.phase === 'hack' ? 0.7 : 2.2) * (1 - this.rage * 0.5)
+        this.spawnT = (g.phase === 'escape' ? 0.5 : g.phase === 'hack' ? 0.7 : 1.5) * (1 - this.rage * 0.5)
         const r = Math.random()
         this.spawnOffscreen(r < 0.08 + g.dangerBoost * 0.08 + this.rage * 0.08 ? 'brute' : r < 0.3 + this.rage * 0.15 ? 'runner' : undefined)
       }
@@ -188,15 +189,20 @@ export class Horde {
       // pick the nearest living target
       let best: Actor | null = null, bestD = Infinity
       for (const t of targets) {
-        const d = a.position.distanceToSquared(t.position)
+        // the player is the prey they want: the crew only draw them when much closer
+        const d = a.position.distanceToSquared(t.position) * (t === g.player ? 0.62 : 1)
         if (d < bestD) { bestD = d; best = t }
       }
+      // anyone they brush past on the way is fair game
+      if (best === g.player) for (const t of targets) if (t !== g.player && a.position.distanceToSquared(t.position) < 2.6) { best = t; break }
       q.target = best
-      const dist = Math.sqrt(bestD)
+      const dist = best ? a.position.distanceTo(best.position) : Infinity
       if (q.state === 'idle') {
         q.wanderT -= dt
         if (q.wanderT <= 0) { q.wanderT = 3 + Math.random() * 4; q.wanderDir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize() }
-        if (best && (dist < 18 || g.noiseAt(a.position) > 0.5)) { q.state = 'chase'; this.roar(q) }
+        // standing still doesn't hide you: they catch your scent, sooner the closer you are
+        q.scentT -= dt * (1 + Math.max(0, 60 - dist) / 15)
+        if (best && (dist < 26 || q.scentT <= 0 || g.noiseAt(a.position) > 0.5)) { q.state = 'chase'; this.roar(q) }
         if (q.wanderT > 1.5) {
           a.yaw = turnTo(a.yaw, Math.atan2(q.wanderDir.x, q.wanderDir.z), dt * 1.5)
           a.position.addScaledVector(q.wanderDir, 0.35 * dt)

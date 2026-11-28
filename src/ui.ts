@@ -133,11 +133,15 @@ export class UI {
     const s = this.screen(`
       <div class="panel-card how">
         <h2>HOW TO PLAY</h2>
-        <div class="how-grid">
+        <div class="how-grid">${this.g.input.touch ? `
+          <div><kbd>Left thumb</kbd> move &nbsp; <kbd>RUN</kbd> sprint</div>
+          <div><kbd>Drag right side</kbd> look &nbsp; <kbd>AIM</kbd> zoom</div>
+          <div><kbd>FIRE</kbd> shoot (drag it to steer) &nbsp; <kbd>R</kbd> reload</div>
+          <div><kbd>USE</kbd> use / hold to revive &nbsp; <kbd>II</kbd> pause</div>` : `
           <div><kbd>W A S D</kbd> move &nbsp; <kbd>Shift</kbd> sprint</div>
           <div><kbd>Mouse</kbd> look &nbsp; <kbd>RMB</kbd> aim &nbsp; <kbd>LMB</kbd> fire</div>
           <div><kbd>R</kbd> reload &nbsp; <kbd>E</kbd> use / hold to revive</div>
-          <div><kbd>Esc</kbd> pause</div>
+          <div><kbd>Esc</kbd> pause</div>`}
         </div>
         <ol>
           <li><b>Pick three.</b> Each has a perk, and each has a price: <span class="greed">GREED</span> against <span class="loy">LOYALTY</span>.</li>
@@ -165,7 +169,7 @@ export class UI {
           <li><b>Vehicles</b>: arcoma330, Alvin.Woodly, Armored Wave, Merc_TV, tonielpro520, Polyowlstudios (CC BY 4.0).</li>
           <li><b>Buildings</b>: rajibkc, Robal, aitortilla01, Frid.blend, Federico Paredes, Colin.Greenall, David SEVE (CC BY 4.0), abhayexe.</li>
           <li><b>Bunker</b>: TampaJoey · <b>Cash pile</b>: 3D Crackhouse · <b>Abandoned sedans</b>: Rashad Ibrahimli (Sketchfab, CC BY 4.0).</li>
-          <li><b>Props & textures</b>: Poly Haven (CC0), AMINE (duffel, CC BY). <b>Fire & smoke</b>: hg8d, dennish2010 (CC BY).</li>
+          <li><b>Props & textures</b>: Poly Haven (CC0), AMINE (duffel, CC BY). <b>Fire & smoke</b>: hg8d, dennish2010 (CC BY). <b>Muzzle flash</b>: maxi.ariani · <b>Blood</b>: raydev (CC BY).</li>
           <li>Built with three.js.</li>
         </ul>
         <button class="btn" data-a="back">BACK</button>

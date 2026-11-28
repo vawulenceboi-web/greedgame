@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { loadTexture } from './assets'
 
 function tex(draw: (g: CanvasRenderingContext2D) => void, w = 64, h = 64) {
   const c = document.createElement('canvas'); c.width = w; c.height = h
@@ -6,6 +7,17 @@ function tex(draw: (g: CanvasRenderingContext2D) => void, w = 64, h = 64) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
   return t
 }
+
+/** Muzzle flash flipbook (6x6 grid, real frames in columns 0/2/4): each shot shows a random frame. */
+const flashSheet = loadTexture('fx/muzzle-flash-sheet.webp')
+flashSheet.wrapS = flashSheet.wrapT = THREE.ClampToEdgeWrapping
+flashSheet.colorSpace = THREE.SRGBColorSpace
+export function muzzleFlashTexture() { const t = flashSheet.clone(); t.repeat.set(1 / 6, 1 / 6); return t }
+export function randomFlashFrame(t: THREE.Texture) {
+  const col = [0, 2, 4][Math.floor(Math.random() * 3)], row = Math.floor(Math.random() * 5)
+  t.offset.set(col / 6, 1 - (row + 1) / 6)
+}
+function realTex(path: string) { const t = loadTexture(path); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t }
 
 interface Particle { s: THREE.Sprite; v: THREE.Vector3; life: number; max: number; grav: number; spin: number; grow: number }
 
@@ -17,29 +29,31 @@ export class FX {
   private flashSprites: THREE.Sprite[] = []
   private li = 0
   private bloodTex: THREE.Texture
+  private sprayTex: THREE.Texture
+  private poolTex: THREE.Texture
+  private flashTexs: THREE.Texture[] = []
   private sparkTex: THREE.Texture
   private billTex: THREE.Texture
-  private flashTex: THREE.Texture
   private tracerMat = new THREE.LineBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
   private bloodPool: THREE.Mesh[] = []
   private poolMat: THREE.MeshStandardMaterial
+  private poolGeo = new THREE.PlaneGeometry(1, 1)
 
   constructor(private scene: THREE.Scene) {
     this.bloodTex = tex((g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(120,8,6,1)'); r.addColorStop(0.6, 'rgba(80,4,3,0.8)'); r.addColorStop(1, 'rgba(40,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64) })
+    // real hand-painted splats (raydev, CC BY): sprays fly, pools stay
+    this.sprayTex = realTex('fx/blood1.webp')
+    this.poolTex = realTex('fx/blood2.webp')
     this.sparkTex = tex((g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,250,220,1)'); r.addColorStop(0.3, 'rgba(255,190,90,0.8)'); r.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64) })
-    this.flashTex = tex((g) => {
-      g.translate(32, 32)
-      for (let i = 0; i < 7; i++) { g.rotate(Math.PI * 2 / 7); const r = g.createLinearGradient(0, 0, 30, 0); r.addColorStop(0, 'rgba(255,245,200,1)'); r.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = r; g.beginPath(); g.moveTo(0, -4); g.lineTo(30, 0); g.lineTo(0, 4); g.fill() }
-      const c = g.createRadialGradient(0, 0, 0, 0, 0, 14); c.addColorStop(0, 'rgba(255,255,240,1)'); c.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = c; g.fillRect(-16, -16, 32, 32)
-    })
     this.billTex = tex((g) => { g.fillStyle = '#6f8c62'; g.fillRect(0, 0, 64, 30); g.strokeStyle = '#2f4429'; g.lineWidth = 2; g.strokeRect(2, 2, 60, 26); g.fillStyle = '#23331f'; g.font = 'bold 12px Georgia'; g.fillText('100', 6, 14); g.beginPath(); g.arc(32, 15, 8, 0, 7); g.fill() }, 64, 30)
     for (let i = 0; i < 2; i++) {
       const l = new THREE.PointLight(0xffb860, 0, 9, 2)
       scene.add(l); this.flashLights.push(l)
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
+      const ft = muzzleFlashTexture(); this.flashTexs.push(ft)
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ft, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
       s.visible = false; scene.add(s); this.flashSprites.push(s)
     }
-    this.poolMat = new THREE.MeshStandardMaterial({ map: this.bloodTex, transparent: true, depthWrite: false, roughness: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 })
+    this.poolMat = new THREE.MeshStandardMaterial({ map: this.poolTex, color: 0xb0b0b0, transparent: true, depthWrite: false, roughness: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 })
   }
 
   muzzle(pos: THREE.Vector3, big = 1) {
@@ -49,6 +63,7 @@ export class FX {
     const s = this.flashSprites[i]
     s.position.copy(pos); s.visible = true; s.scale.setScalar(0.55 * big * (0.8 + Math.random() * 0.4))
     s.material.rotation = Math.random() * 6
+    randomFlashFrame(this.flashTexs[i])
     s.userData.life = 0.05
   }
 
@@ -70,20 +85,23 @@ export class FX {
   blood(pos: THREE.Vector3, dir: THREE.Vector3, amount = 1) {
     for (let i = 0; i < 6 * amount; i++) {
       const v = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2).addScaledVector(dir, 2.5)
-      this.spawn(this.bloodTex, pos, v, 0.12 + Math.random() * 0.18, 0.5 + Math.random() * 0.3, 9)
+      this.spawn(Math.random() < 0.5 ? this.sprayTex : this.poolTex, pos, v, 0.1 + Math.random() * 0.16, 0.5 + Math.random() * 0.3, 9)
     }
-    this.spawn(this.bloodTex, pos, new THREE.Vector3(0, 0.3, 0), 0.35 * amount, 0.25, 0, false, 2)
+    // the burst where the round goes in
+    this.spawn(this.poolTex, pos, new THREE.Vector3(0, 0.3, 0), 0.5 * amount, 0.3, 0, false, 2.4)
+    this.spawn(this.sprayTex, pos, dir.clone().multiplyScalar(1.2), 0.4 * amount, 0.35, 2, false, 1.6)
   }
 
   bloodPoolAt(pos: THREE.Vector3, size = 1.6) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(size / 2, 16), this.poolMat)
+    const m = new THREE.Mesh(this.poolGeo, this.poolMat)
     m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6
     m.position.set(pos.x, 0.025, pos.z)
-    m.scale.setScalar(0.2)
-    m.userData.grow = 1
+    m.scale.setScalar(0.2 * size)
+    m.userData.size = size
+    m.userData.grow = 0.2
     this.scene.add(m)
     this.bloodPool.push(m)
-    if (this.bloodPool.length > 30) { const o = this.bloodPool.shift()!; o.removeFromParent(); o.geometry.dispose() }
+    if (this.bloodPool.length > 30) { const o = this.bloodPool.shift()!; o.removeFromParent() }
   }
 
   sparks(pos: THREE.Vector3, normal?: THREE.Vector3) {
@@ -127,6 +145,6 @@ export class FX {
       p.s.material.opacity = Math.min(1, p.life / p.max * 2)
       if (p.life <= 0) { p.s.removeFromParent(); p.s.material.dispose(); this.parts.splice(i, 1) }
     }
-    for (const m of this.bloodPool) if (m.userData.grow > 0) { const s = Math.min(1, m.scale.x + dt * 0.8); m.scale.setScalar(s); if (s >= 1) m.userData.grow = 0 }
+    for (const m of this.bloodPool) if (m.userData.grow > 0) { const t = Math.min(1, m.userData.grow + dt * 0.8); m.scale.setScalar(t * m.userData.size); m.userData.grow = t >= 1 ? 0 : t }
   }
 }
