@@ -11,7 +11,7 @@ Submissions close **7 January 2027, 11:45 pm PT**. One category only.
 |---|---|
 | "Playable on web without requiring a download" | ✅ Static web build, nothing to install, no sign-in |
 | Judging link "publicly accessible, not unlisted, private, nor password protected" | ✅ **https://greedgame-three.vercel.app** (production domain; Vercel password protection off). Open it once in a private window before submitting. The OpenGame page link works too. |
-| "Must include a download link [to] a gameplay video" | ✅ `press/twm-gameplay.mp4` (1280×720, H.264 + AAC, 58 s). Upload it to YouTube (public or unlisted) or Google Drive (anyone with the link) and paste that link. |
+| "Must include a download link [to] a gameplay video" | ✅ `press/twm-gameplay.mp4` (1280×720, 20 fps, H.264 + AAC, 56 s): title, story panel, crew pick, street fight, cracking the vault, the horde inside, the bag, the van choice, the BLOOD MONEY ledger, end card with the play link. Captured from the real game with its own music and sound effects. Upload it to YouTube (public or unlisted) or Google Drive (anyone with the link) and paste that link. |
 | In-game text in English | ✅ All text, subtitles and story panels are English |
 | Submitter over 18, not from a sanctioned country | Submitter to confirm |
 | "Original work… only Code, Art, Music, IP, Footage and Likenesses that the submitter has explicit permissions to use" | ✅ Code, level, story and design are original. Every third-party asset carries a licence that allows it (CC BY 4.0, CC0, MIT, Sketchfab Free Standard, Kevin MacLeod CC BY 4.0) and is credited in-game under CREDITS and in `CREDITS.md`. |
