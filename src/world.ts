@@ -860,7 +860,7 @@ export class World {
     // vault door swings open (inward-left)
     if (this.vaultOpen > 0 && !this.doorsStarted) {
       this.doorsStarted = true
-      for (const a of this.bunkerDoors) if (/Blast_Doors|Garage_Door/i.test(a.getClip().name)) { a.paused = false; a.timeScale = 1.6 }
+      for (const a of this.bunkerDoors) if (/Blast_Doors|Garage_Door/i.test(a.getClip().name)) { a.paused = false; a.timeScale = a.getClip().duration / 3 }
     }
     if (this.doorsStarted && this.vaultOpen >= 0.5) { const i = this.boxes.indexOf(this.bunkerDoorBox); if (i >= 0) this.boxes.splice(i, 1) }
     this.bunkerMixer?.update(dt)

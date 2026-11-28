@@ -870,7 +870,7 @@ export class Game {
     // the weapon light rides under the barrel
     this.flash.position.copy(this._v.set(0.12, -0.12, -0.3).applyMatrix4(this.camera.matrixWorld))
     this.flash.target.position.copy(this._w.set(0.02, -0.03, -10).applyMatrix4(this.camera.matrixWorld))
-    this.flash.intensity = 26
+    this.flash.intensity = 13
   }
 
   /** Point a gun at a crewmate and they notice. Keep it there and they answer in kind. */
