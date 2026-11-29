@@ -241,17 +241,18 @@ kbd { font-family: var(--body); font-weight: 700; background: var(--ink); color:
 #touch { display: none; }
 body.touch.playing #touch { display: block; position: fixed; inset: 0; z-index: 9; touch-action: none; user-select: none; -webkit-user-select: none; }
 #touch .t-look { position: absolute; inset: 0; }
-#touch .t-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 3px solid #f3e6c866; background: #0005; opacity: 0; pointer-events: none; transition: opacity .15s; }
-#touch .t-stick.on { opacity: 1; }
-#touch .t-stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: #f3e6c8cc; transform: translate(-50%,-50%); }
-#touch .t-btn { position: absolute; border-radius: 50%; border: 3px solid #f3e6c8aa; background: #0008; color: #f3e6c8; font: 700 13px Impact, 'Arial Black', sans-serif; letter-spacing: 1px; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#touch .t-stick { position: absolute; left: clamp(210px, 24vw, 300px); bottom: max(8vh, 52px); width: 148px; height: 148px; border-radius: 50%; border: 3px solid #f3e6c899; background: #0007; opacity: .58; transform: translateX(-50%); pointer-events: none; transition: opacity .15s; }
+#touch .t-stick.on { opacity: 1; transform: translate(-50%,-50%); }
+#touch .t-stick i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; border-radius: 50%; background: #f3e6c8dd; transform: translate(-50%,-50%); }
+#touch .t-stick::after { content: 'MOVE'; position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 2px 6px; border-radius: 4px; background: #0009; color: #f3e6c8; font: 700 12px Impact, 'Arial Black', sans-serif; letter-spacing: 2px; }
+#touch .t-btn { position: absolute; border-radius: 50%; border: 3px solid #f3e6c8aa; background: #0008; color: #f3e6c8; font: 700 16px Impact, 'Arial Black', sans-serif; letter-spacing: 1px; touch-action: none; -webkit-tap-highlight-color: transparent; }
 #touch .t-btn.down { background: #e8b830cc; color: #120d0a; }
-#touch .t-fire { right: 4vw; bottom: 9vh; width: 92px; height: 92px; font-size: 16px; border-color: #e05a4a; }
-#touch .t-aim { right: calc(4vw + 104px); bottom: 6vh; width: 64px; height: 64px; }
-#touch .t-reload { right: calc(4vw + 14px); bottom: calc(9vh + 104px); width: 56px; height: 56px; }
-#touch .t-use { right: calc(4vw + 96px); bottom: calc(9vh + 84px); width: 60px; height: 60px; }
-#touch .t-sprint { left: 4vw; bottom: 6vh; width: 56px; height: 56px; font-size: 11px; }
-#touch .t-pause { left: 50%; top: 10px; transform: translateX(-50%); width: 44px; height: 44px; border-radius: 8px; }
+#touch .t-fire { right: 4vw; bottom: max(12vh, 72px); width: 124px; height: 124px; font-size: 20px; border-color: #e05a4a; }
+#touch .t-aim { right: calc(4vw + 140px); bottom: max(8vh, 48px); width: 88px; height: 88px; }
+#touch .t-reload { right: calc(4vw + 18px); bottom: calc(12vh + 144px); width: 76px; height: 76px; }
+#touch .t-use { right: calc(4vw + 132px); bottom: calc(12vh + 100px); width: 84px; height: 84px; }
+#touch .t-sprint { left: 4vw; bottom: max(7vh, 44px); width: 84px; height: 84px; }
+#touch .t-pause { left: 50%; top: 10px; transform: translateX(-50%); width: 54px; height: 54px; border-radius: 8px; }
 #rotate { display: none; }
 /* ---------- small landscape screens (phones) ---------- */
 @media (max-height: 520px) {
@@ -261,7 +262,7 @@ body.touch.playing #touch { display: block; position: fixed; inset: 0; z-index: 
   body.touch .hud-br { right: 10px; top: 58px; bottom: auto; transform: scale(.5); transform-origin: top right; }
   body.touch #toasts { top: 120px; right: 10px; transform: scale(.75); transform-origin: top right; }
   body.touch #subtitle { bottom: 64px; font-size: 13px; padding: 4px 10px; max-width: 56vw; }
-  body.touch #touch .t-pause { left: auto; right: 10px; transform: none; top: 8px; width: 40px; height: 40px; }
+  body.touch #touch .t-pause { left: auto; right: 10px; transform: none; top: 8px; width: 52px; height: 52px; }
   body.touch .select-wrap { top: 0; overflow-y: auto; padding: 8px 2vw 10px; }
   body.touch .select-wrap h2 { font-size: 26px; }
   body.touch .select-wrap h2 span { font-size: 16px; }

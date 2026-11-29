@@ -118,7 +118,7 @@ export class Input {
     }
     const end = (e: TouchEvent) => {
       for (const t of Array.from(e.changedTouches)) {
-        if (t.identifier === stickId) { stickId = -1; this.moveX = 0; this.moveZ = 0; stick.classList.remove('on') }
+        if (t.identifier === stickId) { stickId = -1; this.moveX = 0; this.moveZ = 0; stick.classList.remove('on'); stick.style.left = ''; stick.style.top = '' }
         looks.delete(t.identifier)
       }
     }
@@ -145,6 +145,6 @@ export class Input {
     run.addEventListener('touchstart', (e) => { if (!this.enabled) return; e.preventDefault(); e.stopPropagation(); const on = !this.keys.has('ShiftLeft'); if (on) this.keys.add('ShiftLeft'); else this.keys.delete('ShiftLeft'); run.classList.toggle('down', on) }, { passive: false })
     q('.t-pause').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); if (this.enabled) this.onPauseButton?.() }, { passive: false })
     const clear = () => { for (const b of Array.from(ui.querySelectorAll('.t-btn.down'))) b.classList.remove('down') }
-    new MutationObserver(() => { if (!document.body.classList.contains('playing')) { clear(); stickId = -1; stick.classList.remove('on'); looks.clear() } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    new MutationObserver(() => { if (!document.body.classList.contains('playing')) { clear(); stickId = -1; stick.classList.remove('on'); stick.style.left = ''; stick.style.top = ''; looks.clear() } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
   }
 }
