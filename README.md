@@ -66,7 +66,7 @@ and what you kept, with coin and cash-counter sounds, and submits your take to t
 | Pause | **Esc** |
 
 ### Phone / tablet
-Hold the phone **upright** (portrait); sideways works too. Phones are for playing for fun: the jam judges the desktop version.
+Hold the phone **sideways** (landscape). If held upright, a rotate-device prompt appears; rotating upright during play pauses the game. Phones are for playing for fun: the jam judges the desktop version.
 
 | Action | Touch |
 |---|---|
