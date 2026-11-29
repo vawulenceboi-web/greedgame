@@ -208,6 +208,12 @@ kbd { font-family: var(--body); font-weight: 700; background: var(--ink); color:
   .btn.choice { width: 320px; }
 }
 @media (max-height: 760px) {
+  #screen.story { padding: 8px; }
+  .comic-page { width: min(92vw, calc((100dvh - 78px) * 1.6)); gap: 8px; }
+  .comic-panel { max-height: calc(100dvh - 78px); border-width: 3px; box-shadow: 0 0 0 3px var(--paper), 6px 6px 0 3px #000; }
+  .page-foot { gap: 8px; font-size: 16px; }
+  .page-foot .btn { font-size: 16px; padding: 6px 14px; }
+  .page-foot .btn.big { font-size: 20px; padding: 7px 22px; }
   .crew-card .portrait { height: 80px; } .cc-bio { display: none; } .select-wrap h2 { font-size: 40px; }
   .ch-card .portrait { height: 100px; }
 }
