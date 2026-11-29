@@ -63,6 +63,15 @@ export class Input {
 
   private buildTouch() {
     document.body.classList.add('touch')
+    const rotate = document.createElement('div')
+    rotate.id = 'rotate'
+    rotate.setAttribute('role', 'status')
+    rotate.innerHTML = '<b>ROTATE YOUR DEVICE</b><span>Turn sideways to play in landscape.</span>'
+    document.body.appendChild(rotate)
+    const portrait = matchMedia('(orientation: portrait)')
+    portrait.addEventListener('change', () => {
+      if (portrait.matches && this.enabled) this.onPauseButton?.()
+    })
     const ui = document.createElement('div')
     ui.id = 'touch'
     ui.innerHTML = `<div class="t-look"></div>
@@ -83,8 +92,7 @@ export class Input {
       for (const t of Array.from(e.changedTouches)) {
         const target = t.target as HTMLElement
         if (target.closest('.t-btn')) continue
-        const portrait = innerHeight > innerWidth
-        if ((portrait ? t.clientX < innerWidth * 0.55 && t.clientY > innerHeight * 0.5 : t.clientX < innerWidth * 0.42) && stickId < 0) {
+        if (t.clientX < innerWidth * 0.42 && stickId < 0) {
           stickId = t.identifier; sx = t.clientX; sy = t.clientY
           stick.style.left = `${sx}px`; stick.style.top = `${sy}px`; stick.classList.add('on')
           knob.style.transform = 'translate(-50%,-50%)'

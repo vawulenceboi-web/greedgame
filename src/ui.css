@@ -323,70 +323,14 @@ body { position: fixed; inset: 0; overscroll-behavior: none; }
 @keyframes wWord { from { opacity: 0; transform: scale(1.18); letter-spacing: .3em; } to { opacity: 1; transform: none; letter-spacing: .12em; } }
 #screen.ending { animation: wFade .9s ease-out; }
 
-/* ---------- phones held upright (portrait): the way most people hold a phone ----------
-   Controls live in the bottom third under the thumbs, the HUD hugs the top edge, every screen is
-   one column. Only applies to touch devices in portrait; desktop is untouched. */
+/* Landscape is required on phones and tablets. */
 @media (orientation: portrait) {
-  body.touch { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
-  /* controls */
-  body.touch #touch .t-fire { right: 5vw; bottom: calc(var(--sab) + 7vh); width: 96px; height: 96px; }
-  body.touch #touch .t-aim { right: calc(5vw + 108px); bottom: calc(var(--sab) + 6vh); width: 62px; height: 62px; }
-  body.touch #touch .t-reload { right: calc(5vw + 18px); bottom: calc(var(--sab) + 7vh + 108px); width: 58px; height: 58px; }
-  body.touch #touch .t-use { right: calc(5vw + 100px); bottom: calc(var(--sab) + 6vh + 84px); width: 62px; height: 62px; }
-  body.touch #touch .t-sprint { left: 5vw; bottom: calc(var(--sab) + 3vh); width: 56px; height: 56px; }
-  body.touch #touch .t-pause { left: auto; right: 10px; transform: none; top: calc(var(--sat) + 8px); width: 42px; height: 42px; }
-  /* HUD along the top */
-  body.touch .hud-crew { transform: scale(.48); transform-origin: top left; left: 6px; top: calc(var(--sat) + 60px); }
-  body.touch .hud-obj { top: calc(var(--sat) + 8px); left: 10px; right: 60px; transform: none; font-size: 11px; padding: 4px 8px; white-space: normal; gap: 6px; }
-  body.touch .hud-br { right: 10px; top: calc(var(--sat) + 58px); bottom: auto; transform: scale(.5); transform-origin: top right; }
-  body.touch .hud-bl { left: 10px; right: 60px; width: auto; transform: none; top: calc(var(--sat) + 44px); bottom: auto; gap: 4px; }
-  body.touch .hud-bl .hp label { display: none; } body.touch .hud-bl .hp .bar { height: 7px; }
-  body.touch .hud-bl .bagbox { transform: scale(.7); transform-origin: top left; }
-  body.touch .hackbar { top: calc(var(--sat) + 96px); width: 80vw; font-size: 14px; }
-  body.touch #toasts { top: calc(var(--sat) + 150px); right: 8px; transform: scale(.72); transform-origin: top right; }
-  body.touch #subtitle { bottom: 40vh; font-size: 13px; max-width: 88vw; padding: 5px 10px; }
-  body.touch .prompt { top: 56%; font-size: 16px; min-width: 0; padding: 5px 12px; }
-  /* title */
-  body.touch .title-wrap { left: 6vw; width: 88vw; top: auto; bottom: calc(var(--sab) + 4vh); transform: none; }
-  body.touch .logo { font-size: clamp(44px, 13vw, 76px); }
-  body.touch .tagline { font-size: 16px; }
-  body.touch .menu { gap: 10px; margin: 16px 0 12px; }
-  body.touch .menu .btn { font-size: 17px; padding: 8px 16px; } body.touch .menu .btn.big { font-size: 22px; flex-basis: 100%; text-align: center; }
-  body.touch .meta { font-size: 10px; }
-  /* story */
-  body.touch .comic-page { width: 94vw; }
-  body.touch .comic-panel { aspect-ratio: 4 / 5; max-height: 70dvh; }
-  body.touch .caption { font-size: 16px; max-width: 84%; }
-  body.touch .page-foot .btn { font-size: 16px; padding: 7px 14px; }
-  /* crew select: three across, two down */
-  body.touch .select-wrap { top: 0; overflow-y: auto; padding: calc(var(--sat) + 10px) 3vw calc(var(--sab) + 12px); }
-  body.touch .select-wrap h2 { font-size: 30px; } body.touch .select-wrap h2 span { font-size: 18px; }
-  body.touch .select-wrap .sub { font-size: 12px; margin-bottom: 8px; }
-  body.touch .crew-grid { grid-template-columns: repeat(3, 1fr); gap: 7px; }
-  body.touch .crew-card { box-shadow: 3px 3px 0 var(--ink); border-width: 2px; }
-  body.touch .crew-card .portrait { height: 92px; }
-  body.touch .crew-card .cc-bio { display: none; }
-  body.touch .crew-card .cc-body { padding: 5px 6px; }
-  body.touch .crew-card .cc-name { font-size: 15px; } body.touch .crew-card .cc-role, body.touch .crew-card .cc-perk { font-size: 10px; min-height: 0; }
-  body.touch .crew-card .bars label { font-size: 9px; }
-  body.touch .select-foot { position: sticky; bottom: 0; justify-content: center; margin-top: 10px; }
-  body.touch .select-foot .btn.big { width: 100%; text-align: center; font-size: 24px; }
-  /* cards and the ending: one column */
-  body.touch .panel-card { width: 92vw; padding: 16px 18px; max-height: calc(100dvh - 24px); }
-  body.touch .panel-card h2 { font-size: 32px; }
-  body.touch .how-grid { grid-template-columns: 1fr; font-size: 13px; }
-  body.touch .settings input[type=range] { width: 46vw; }
-  body.touch #screen.ending { align-items: flex-start; padding: calc(var(--sat) + 10px) 0 0; }
-  body.touch .ending-wrap { grid-template-columns: 1fr; gap: 10px; width: 92vw; height: auto; }
-  body.touch .end-panel { aspect-ratio: auto; height: 26dvh; }
-  body.touch .end-side h2 { font-size: 38px; } body.touch .take b { font-size: 44px; }
-  body.touch .stats b { font-size: 16px; } body.touch .end-list { display: none; }
-  body.touch .end-side .menu .btn.big { flex: 1 1 100%; text-align: center; }
-  /* the choice at the van */
-  body.touch .choice-wrap { width: 94vw; }
-  body.touch .ch-cards { gap: 6px; flex-wrap: wrap; }
-  body.touch .ch-card { width: 29vw; } body.touch .ch-card .portrait { height: 80px; } body.touch .ch-card b { font-size: 15px; }
-  body.touch .ch-btns { flex-direction: column; gap: 10px; align-items: center; } body.touch .btn.choice { width: 86vw; }
-  body.touch .fp-img { width: 92vw; }
-  body.touch .stamp .st-box b { font-size: 15vw; } body.touch .stamp .st-box { padding: 10px 18px; }
+  body.touch #rotate {
+    position: fixed; inset: 0; z-index: 100; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 24px; background: #07090b; color: var(--paper);
+    text-align: center; touch-action: none;
+  }
+  #rotate b { font-family: var(--head); font-size: 36px; color: var(--gold); letter-spacing: 2px; }
+  #rotate span { font-size: 18px; }
 }
