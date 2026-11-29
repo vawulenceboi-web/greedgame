@@ -964,7 +964,8 @@ export class Game {
     cam.updateMatrixWorld()
     // portrait phones: keep a usable side-to-side view instead of a letterbox slit
     const asp = cam.aspect
-    const base = asp < 1 ? Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / asp))) : 72
+    const mobileLandscape = this.input.touch && asp >= 1 && innerHeight <= 600
+    const base = asp < 1 ? Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / asp))) : mobileLandscape ? 82 : 72
     const fov = THREE.MathUtils.lerp(base, base * 0.72, this.aimBlend)
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
